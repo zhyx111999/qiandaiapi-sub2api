@@ -145,6 +145,9 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 			return
 		}
 		anonymousCredentialSuccess(c)
+		if !normalizeNovelAIGenerationModel(c) {
+			return
+		}
 		apiKey, err = selectAPIKeyRequestGroup(c, apiKeyService, subscriptionService, cfg, apiKey, false)
 		if err != nil || c.IsAborted() {
 			return

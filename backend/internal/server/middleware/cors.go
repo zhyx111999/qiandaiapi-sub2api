@@ -93,6 +93,29 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 			_, originAllowed = allowedSet[origin]
 		}
 
+		// Native browser clients also read their model list and subscription. Only
+		// the listed method on each route is public for bearer-key CORS.
+		if !originAllowed && origin != "" {
+			method := c.Request.Method
+			if method == http.MethodOptions {
+				method = c.GetHeader("Access-Control-Request-Method")
+			}
+			if allowed := novelAIBrowserMethod(c.Request.URL.Path); allowed != "" && method == allowed {
+				c.Writer.Header().Add("Vary", "Origin")
+				c.Header("Access-Control-Allow-Origin", "*")
+				c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key")
+				c.Header("Access-Control-Allow-Methods", allowed+", OPTIONS")
+				c.Header("Access-Control-Expose-Headers", "Content-Disposition, X-Request-Id, Retry-After")
+				if c.Request.Method == http.MethodOptions {
+					c.Writer.Header().Add("Vary", "Access-Control-Request-Method")
+					c.AbortWithStatus(http.StatusNoContent)
+					return
+				}
+				c.Next()
+				return
+			}
+		}
+
 		if originAllowed {
 			if allowAll {
 				c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
@@ -126,6 +149,17 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+func novelAIBrowserMethod(path string) string {
+	if isNovelAIGenerationPath(path) {
+		return http.MethodPost
+	}
+	switch path {
+	case "/models", "/v1/models", "/user/subscription", "/v1/user/subscription":
+		return http.MethodGet
+	}
+	return ""
 }
 
 func isPublicPelicanShowcasePath(path string) bool {

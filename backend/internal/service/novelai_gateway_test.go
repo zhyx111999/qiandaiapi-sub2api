@@ -501,6 +501,26 @@ func TestForwardNovelAINativePartialResponseHasNoBillableResult(t *testing.T) {
 	}
 }
 
+func TestForwardNovelAIGenerationContentType(t *testing.T) {
+	for _, tc := range []struct{ endpoint, upstreamType, body, wantType string }{
+		{"generate-image", "binary/octet-stream", "PK\x03\x04image", "application/zip"},
+		{"generate-image", "application/octet-stream", "xy", "application/octet-stream"},
+		{"generate-image-stream", "text/event-stream", "event: final\n\n", "text/event-stream"},
+	} {
+		path := "/ai/" + tc.endpoint
+		c, rec := novelAITestContext(http.MethodPost, path)
+		req, err := ParseNovelAIRequest(path, "application/json", []byte(`{"model":"nai-diffusion-5-full"}`))
+		require.NoError(t, err)
+		svc := &OpenAIGatewayService{httpUpstream: novelAITestUpstream{do: func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {tc.upstreamType}}, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+		}}}
+		_, err = svc.ForwardNovelAI(context.Background(), c, novelAITestAccount(), req)
+		require.NoError(t, err)
+		require.Equal(t, tc.wantType, rec.Result().Header.Get("Content-Type"))
+		require.Equal(t, tc.body, rec.Body.String())
+	}
+}
+
 func TestForwardNovelAIGenerationStillUsesFailover(t *testing.T) {
 	req, err := ParseNovelAIRequest("/ai/generate-image", "application/json", []byte(`{"model":"nai-diffusion-5-full","parameters":{"width":1024,"height":1024}}`))
 	require.NoError(t, err)

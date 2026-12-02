@@ -279,6 +279,23 @@ func TestGatewayRoutesNovelAINativeUtilityCompositeMalformedModelReachesHandler(
 	}
 }
 
+func TestGatewayRoutesNovelAIQueryModelSelectsPlatform(t *testing.T) {
+	router, key := newNovelAICompatRouteTestRouter(t, service.PlatformComposite)
+	for _, prefix := range []string{"", "/v1"} {
+		for _, path := range []string{"/ai/generate-image", "/ai/generate-image-stream"} {
+			req := httptest.NewRequest(http.MethodPost, prefix+path+"?model=nai-diffusion-5-full", strings.NewReader(`{"model":"gpt-4o"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+key.Key)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			// The native handler has no upstream wired in this fixture. Reaching
+			// its guard confirms composite dispatch used the query model.
+			require.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+			require.Contains(t, w.Body.String(), "Service temporarily unavailable")
+		}
+	}
+}
+
 func TestGatewayRoutesNovelAICompatAliasesAreRegistered(t *testing.T) {
 	router := newGatewayRoutesTestRouter(service.PlatformNovelAI)
 	registered := make(map[string]bool)

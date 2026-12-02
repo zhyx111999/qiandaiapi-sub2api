@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -484,8 +485,21 @@ func (s *OpenAIGatewayService) ForwardNovelAI(ctx context.Context, c *gin.Contex
 		}
 	}
 	novelAICopyResponseHeaders(c, resp)
+	var responseBody io.Reader = resp.Body
+	if req.Operation == NovelAIGenerateImage && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		// Some pools label ZIP downloads as generic binary. Peek only on this
+		// non-streaming endpoint and relay the same bytes, including the prefix.
+		mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+		if mediaType == "binary/octet-stream" || mediaType == "application/octet-stream" {
+			reader := bufio.NewReader(resp.Body)
+			if prefix, err := reader.Peek(4); err == nil && bytes.Equal(prefix, []byte("PK\x03\x04")) {
+				c.Header("Content-Type", "application/zip")
+			}
+			responseBody = reader
+		}
+	}
 	c.Status(resp.StatusCode)
-	firstTokenMs, copyErr := novelAICopyBody(c, resp.Body, start, req.Stream)
+	firstTokenMs, copyErr := novelAICopyBody(c, responseBody, start, req.Stream)
 	if singleAttempt && copyErr != nil {
 		return nil, fmt.Errorf("upstream response failed: relay NovelAI native response: %w", copyErr)
 	}
