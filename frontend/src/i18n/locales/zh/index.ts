@@ -23,12 +23,14 @@ import qualityOps from './qualityOps'
 import controlledExperiments from './controlledExperiments'
 import accountOps from './accountOps'
 import aiOps from './aiOps'
+import aiOpsFoundation from './aiOpsFoundation'
 import aiOpsControl from './aiOpsControl'
 import openaiRelogin from './openaiRelogin'
 import pelicanTests from './pelicanTests'
 import modelTrace from './modelTrace'
 import tokenGuardV2 from './tokenGuardV2'
 import adminAccessKeys from './adminAccessKeys'
+import mcp from './mcp'
 import landing from './landing'
 import landingHome from './landingHome'
 import accountStatusCheck from './accountStatusCheck'
@@ -47,7 +49,10 @@ import latencyObservability from './latencyObservability'
 
 import autoConfig from './autoConfig'
 
+import errorInsights from './errorInsights'
+
 export default {
+  errorInsights,
   imageUsage,
   coupon,
   ...qqbot,
@@ -74,6 +79,7 @@ export default {
   controlledExperiments,
   accountOps,
   aiOps,
+  aiOpsFoundation,
   aiOpsControl,
   openaiRelogin,
   pelicanTests,
@@ -82,6 +88,7 @@ export default {
   requestTiming,
   latencyObservability,
   adminAccessKeys,
+  mcp,
   ...landing,
   ...landingHome,
   accountStatusCheck,
