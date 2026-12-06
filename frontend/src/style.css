@@ -79,6 +79,18 @@
 }
 
 @layer components {
+  .plaza-price {
+    @apply whitespace-nowrap font-mono font-semibold text-gray-900 dark:text-gray-50;
+  }
+
+  .plaza-price-main {
+    @apply text-[15px] text-primary-700 dark:text-primary-300;
+  }
+
+  .plaza-unit {
+    @apply ml-1 text-xs text-gray-400 dark:text-dark-500;
+  }
+
   /* ============ 按钮样式 ============ */
   .btn {
     @apply inline-flex items-center justify-center gap-2;

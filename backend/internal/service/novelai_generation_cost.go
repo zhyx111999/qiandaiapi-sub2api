@@ -73,14 +73,21 @@ func (g *NovelAIGeneration) basePoints(pixels int64) float64 {
 	return base
 }
 
+// novelAIReferenceRates returns Anlas per reference and delivered image.
+func novelAIReferenceRates(model string) (vibe, precise int) {
+	switch {
+	case novelAIV45(model):
+		return 2, 5
+	case CanonicalNovelAIPriceFamily(model) == novelAIFamilyV5 && !novelAIMedium(model):
+		return 0, 5
+	default:
+		return 0, 0
+	}
+}
+
 func (g *NovelAIGeneration) referencePoints() int {
-	if novelAIV45(g.Model) {
-		return 2*g.Vibes + 5*g.Precise
-	}
-	if CanonicalNovelAIPriceFamily(g.Model) == novelAIFamilyV5 && !novelAIMedium(g.Model) {
-		return 5 * g.Precise
-	}
-	return 0
+	vibe, precise := novelAIReferenceRates(g.Model)
+	return vibe*g.Vibes + precise*g.Precise
 }
 
 func (g *NovelAIGeneration) cost(rate float64) *CostBreakdown {

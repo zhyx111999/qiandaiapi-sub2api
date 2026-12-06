@@ -24,8 +24,8 @@
               {{ t(addon.nameKey) }}
             </th>
             <td class="px-3 py-3 align-top">
-              <span class="plaza-price whitespace-nowrap">{{ addon.price }}</span>
-              <span v-if="addon.unitKey" class="ml-1 text-xs text-gray-400 dark:text-dark-500">{{ t(addon.unitKey) }}</span>
+              <span class="plaza-price plaza-price-main">{{ addon.price }}</span>
+              <span v-if="addon.unitKey" class="plaza-unit">{{ t(addon.unitKey) }}</span>
             </td>
             <td class="py-3 pl-3 pr-5 align-top text-xs leading-5 text-gray-500 dark:text-dark-400">{{ t(addon.noteKey) }}</td>
           </tr>
@@ -73,9 +73,3 @@ const examples = computed(() => {
   }
 })
 </script>
-
-<style scoped>
-.plaza-price {
-  @apply font-mono text-[15px] font-semibold text-primary-700 dark:text-primary-300;
-}
-</style>

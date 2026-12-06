@@ -22,7 +22,7 @@ type PlazaImageTier struct {
 	MaxPixels int64
 }
 
-// NovelAIPlazaCard contains unscaled values from the channel card. Missing prices stay absent.
+// NovelAIPlazaCard contains unscaled channel prices and the fixed reference tariffs.
 type NovelAIPlazaCard struct {
 	Prices  map[string]float64 `json:"prices"`
 	Vibe    bool               `json:"vibe"`
@@ -31,14 +31,26 @@ type NovelAIPlazaCard struct {
 }
 
 func novelAIPlazaCard(model string, p *ChannelModelPricing) *NovelAIPlazaCard {
-	card := &NovelAIPlazaCard{Prices: make(map[string]float64), Vibe: novelAIV45(model),
-		Precise: novelAIV45(model) || (CanonicalNovelAIPriceFamily(model) == novelAIFamilyV5 && !novelAIMedium(model)), Encode: !novelAIMedium(model)}
+	vibe, precise := novelAIReferenceRates(model)
+	card := &NovelAIPlazaCard{
+		Prices: make(map[string]float64), Vibe: vibe > 0, Precise: precise > 0, Encode: !novelAIMedium(model),
+	}
+	if card.Vibe {
+		card.Prices["vibe-transfer"] = float64(vibe) * novelAIAnlasCostUSD
+	}
+	if card.Precise {
+		card.Prices["precise-reference"] = float64(precise) * novelAIAnlasCostUSD
+	}
 	if p == nil {
 		return card
 	}
 	for _, iv := range p.Intervals {
 		key := strings.ToLower(strings.TrimSpace(iv.TierLabel))
-		if iv.PerRequestPrice != nil && key != "" {
+		switch key {
+		case "", "vibe-transfer", "precise-reference":
+			continue
+		}
+		if iv.PerRequestPrice != nil {
 			card.Prices[key] = *iv.PerRequestPrice
 		}
 	}

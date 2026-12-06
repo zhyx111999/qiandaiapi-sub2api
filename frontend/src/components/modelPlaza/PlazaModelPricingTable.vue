@@ -282,14 +282,6 @@ function formatTimeWindow(p: PlazaTimePricingPeriod): string {
 </script>
 
 <style scoped>
-.plaza-price {
-  @apply whitespace-nowrap font-mono font-semibold text-gray-900 dark:text-gray-50;
-}
-
-.plaza-price-main {
-  @apply text-[15px] text-primary-700 dark:text-primary-300;
-}
-
 .plaza-official {
   margin-top: 2px;
   @apply text-[11px] text-gray-400 line-through dark:text-dark-500;

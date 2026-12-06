@@ -78,5 +78,43 @@ func TestListGroups_MarksImageModels(t *testing.T) {
 	require.Nil(t, nai.ReferenceImagePrice)
 	require.True(t, nai.NovelAI.Precise)
 	require.False(t, nai.NovelAI.Vibe)
-	require.Empty(t, nai.NovelAI.Prices)
+	require.Equal(t, map[string]float64{"precise-reference": 0.05}, nai.NovelAI.Prices)
+}
+
+func TestNovelAIPlazaReferenceTariffs(t *testing.T) {
+	stale := 8.88
+	card := &ChannelModelPricing{Intervals: []PricingInterval{
+		{TierLabel: "1MP", PerRequestPrice: &stale},
+		{TierLabel: "Vibe-Transfer", PerRequestPrice: &stale},
+		{TierLabel: "precise-reference", PerRequestPrice: &stale},
+	}}
+	for _, tc := range []struct {
+		model         string
+		vibe, precise bool
+	}{
+		{"nai-diffusion-4-5-curated", true, true},
+		{"nai-diffusion-4-5-full-inpainting", true, true},
+		{"nai-diffusion-5-full", false, true},
+		{"nai-diffusion-5-full-inpainting", false, true},
+		{"nai-diffusion-5-full-medium", false, false},
+		{"nai-diffusion-5-full-medium-inpainting", false, false},
+		{"nai-diffusion-4-full", false, false},
+	} {
+		for _, configured := range []*ChannelModelPricing{nil, card} {
+			got := novelAIPlazaCard(tc.model, configured)
+			vibe, hasVibe := got.Prices["vibe-transfer"]
+			precise, hasPrecise := got.Prices["precise-reference"]
+			require.Equal(t, tc.vibe, hasVibe)
+			require.Equal(t, tc.precise, hasPrecise)
+			if hasVibe {
+				require.Equal(t, 0.02, vibe)
+			}
+			if hasPrecise {
+				require.Equal(t, 0.05, precise)
+			}
+			if configured != nil {
+				require.Equal(t, stale, got.Prices["1mp"])
+			}
+		}
+	}
 }

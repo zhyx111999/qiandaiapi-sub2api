@@ -42,7 +42,7 @@
           <template v-if="kind === 'resolution'">
             <td v-for="col in tierColumns" :key="col.key" class="px-3 py-3 align-middle" :data-tier="col.key">
               <template v-if="tierOf(m, col.key)">
-                <span class="plaza-price">{{ paid(m, tierOf(m, col.key)!.price) }}</span>
+                <span class="plaza-price plaza-price-main">{{ paid(m, tierOf(m, col.key)!.price) }}</span>
                 <span class="plaza-unit">{{ unit(m) }}</span>
                 <div v-if="!col.span" class="font-mono text-[11px] text-gray-400 dark:text-dark-500"><template v-for="(part, index) in tierSpan(tierOf(m, col.key)!).split('–')" :key="index"><template v-if="index">–<wbr /></template>{{ part }}</template></div>
               </template>
@@ -53,13 +53,13 @@
           <!-- 按次：单一单价；按上下文分档的按次模型逐档列出 -->
           <td v-else class="px-3 py-3 align-middle">
             <template v-if="flatRequestPrice(m) != null">
-              <span class="plaza-price">{{ paid(m, flatRequestPrice(m)) }}</span>
+              <span class="plaza-price plaza-price-main">{{ paid(m, flatRequestPrice(m)) }}</span>
               <span class="plaza-unit">{{ unit(m) }}</span>
             </template>
             <div v-else-if="requestIntervals(m).length" class="flex flex-wrap gap-1.5">
               <span v-for="(iv, idx) in requestIntervals(m)" :key="idx" class="plaza-chip">
                 <span class="text-gray-400 dark:text-dark-500">{{ contextTierLabel(iv) }}</span>
-                <span class="plaza-price">{{ paid(m, iv.per_request_price) }}</span>
+                <span class="plaza-price plaza-price-main">{{ paid(m, iv.per_request_price) }}</span>
                 <span class="plaza-unit">{{ unit(m) }}</span>
               </span>
             </div>
@@ -68,7 +68,7 @@
 
           <td v-if="showReference" class="px-3 py-3 align-middle">
             <template v-if="!isOfficial && m.image?.reference_image_price != null">
-              <span class="plaza-price">{{ paid(m, m.image.reference_image_price) }}</span>
+              <span class="plaza-price plaza-price-main">{{ paid(m, m.image.reference_image_price) }}</span>
               <span class="plaza-unit">{{ t('modelPlaza.table.perUnitImage') }}</span>
             </template>
             <span v-else class="text-gray-400 dark:text-dark-500">-</span>
@@ -175,14 +175,6 @@ function unit(m: PlazaModel): string {
 </script>
 
 <style scoped>
-.plaza-price {
-  @apply whitespace-nowrap font-mono text-[15px] font-semibold text-primary-700 dark:text-primary-300;
-}
-
-.plaza-unit {
-  @apply ml-1 text-xs text-gray-400 dark:text-dark-500;
-}
-
 .plaza-chip {
   display: inline-flex;
   align-items: center;
