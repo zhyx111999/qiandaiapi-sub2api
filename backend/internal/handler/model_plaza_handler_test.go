@@ -156,6 +156,29 @@ func TestToModelPlazaGroupDTO_UserRateAndFieldWhitelist(t *testing.T) {
 	require.False(t, hasRate, "无专属倍率时 user_rate_multiplier 应 omitempty")
 }
 
+func TestModelPlazaNativeToolsWithoutChannelToolPrices(t *testing.T) {
+	group := &service.PlazaGroup{
+		ID: 7, Platform: service.PlatformComposite,
+		Models: []service.PlazaModel{
+			{Name: "nai-diffusion-5-full", Platform: service.PlatformNovelAI},
+			{Name: "other", Platform: service.PlatformOpenAI},
+		},
+	}
+	dto := toModelPlazaGroupDTO(group, nil, nil)
+	encoded, err := json.Marshal(dto.NovelAINativeTools)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"upscale_usd": 0.01, "encode_vibe_usd": 0.02, "suggest_tags_usd": 0, "usd_per_anlas": 0.01,
+		"director_examples": {
+			"background_small": {"anlas":20,"usd":0.20},
+			"background_large": {"anlas":65,"usd":0.65},
+			"other_large": {"anlas":30,"usd":0.30}
+		}
+	}`, string(encoded))
+	hidden := toModelPlazaGroupDTO(group, nil, []string{"nai-diffusion-5-full"})
+	require.Nil(t, hidden.NovelAINativeTools)
+}
+
 func TestToModelPlazaOfficialPricing_NilPassthrough(t *testing.T) {
 	require.Nil(t, toModelPlazaOfficialPricing(nil))
 }

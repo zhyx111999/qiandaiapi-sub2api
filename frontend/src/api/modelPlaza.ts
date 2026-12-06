@@ -77,7 +77,16 @@ export interface PlazaImageInfo {
   reference_image_price?: number
 }
 
+export interface NovelAINativeToolPricing {
+  upscale_usd: number
+  encode_vibe_usd: number
+  suggest_tags_usd: number
+  usd_per_anlas: number
+  director_examples: Partial<Record<'background_small' | 'background_large' | 'other_large', { anlas: number; usd: number }>>
+}
+
 export interface ModelPlazaGroup {
+  novelai_native_tools?: NovelAINativeToolPricing
   id: number
   name: string
   description: string

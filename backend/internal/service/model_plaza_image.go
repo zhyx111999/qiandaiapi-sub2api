@@ -22,7 +22,6 @@ type PlazaImageTier struct {
 	MaxPixels int64
 }
 
-// PlazaImage marks an image-generation model.
 // NovelAIPlazaCard contains unscaled values from the channel card. Missing prices stay absent.
 type NovelAIPlazaCard struct {
 	Prices  map[string]float64 `json:"prices"`
@@ -57,6 +56,45 @@ func novelAIPlazaCard(model string, p *ChannelModelPricing) *NovelAIPlazaCard {
 	return card
 }
 
+// NovelAIDirectorExample is the base charge for one published Opus calibration example.
+type NovelAIDirectorExample struct {
+	Anlas int64   `json:"anlas"`
+	USD   float64 `json:"usd"`
+}
+
+// NovelAINativeToolPricing is independent of the optional per-model channel card.
+type NovelAINativeToolPricing struct {
+	UpscaleUSD       float64                           `json:"upscale_usd"`
+	EncodeVibeUSD    float64                           `json:"encode_vibe_usd"`
+	SuggestTagsUSD   float64                           `json:"suggest_tags_usd"`
+	USDPerAnlas      float64                           `json:"usd_per_anlas"`
+	DirectorExamples map[string]NovelAIDirectorExample `json:"director_examples"`
+}
+
+func NovelAIPlazaNativeToolPricing() *NovelAINativeToolPricing {
+	pricing := &NovelAINativeToolPricing{
+		UpscaleUSD:       novelAIUpscaleCostUSD,
+		EncodeVibeUSD:    novelAIEncodeVibeCostUSD,
+		SuggestTagsUSD:   0,
+		USDPerAnlas:      novelAIAnlasCostUSD,
+		DirectorExamples: make(map[string]NovelAIDirectorExample, 3),
+	}
+	for _, sample := range []struct {
+		key, tool     string
+		width, height int64
+	}{
+		{"background_small", "bg-removal", 512, 512},
+		{"background_large", "bg-removal", 1024, 1024},
+		{"other_large", "colorize", 1536, 1024},
+	} {
+		if points, err := novelAIAugmentAnlas(sample.tool, sample.width, sample.height); err == nil {
+			pricing.DirectorExamples[sample.key] = NovelAIDirectorExample{Anlas: points, USD: float64(points) * novelAIAnlasCostUSD}
+		}
+	}
+	return pricing
+}
+
+// PlazaImage marks an image-generation model.
 type PlazaImage struct {
 	NovelAI *NovelAIPlazaCard
 	// Tiers in ascending order, under the model's tier rule.

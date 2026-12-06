@@ -24,7 +24,9 @@
       </table>
     </div>
     <p class="px-5 py-3 text-xs text-gray-500 dark:text-dark-400">{{ t('modelPlaza.novelaiCard.note') }}</p>
+    <PlazaNovelAINativeTools :pricing="nativeTools" :price-display="priceDisplay" />
     <div v-if="toolRows.length" class="space-y-1 px-5 pb-4 text-xs">
+      <h4 class="font-semibold">{{ t('modelPlaza.novelaiAddons.channelTools') }}</h4>
       <p v-for="tool in toolRows" :key="tool.model + tool.key">
         {{ tool.model }} · {{ t(tool.label) }} · {{ tool.price }} {{ t('modelPlaza.novelaiCard.perCall') }}
       </p>
@@ -35,11 +37,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { PlazaModel } from '@/api/modelPlaza'
+import type { NovelAINativeToolPricing, PlazaModel } from '@/api/modelPlaza'
 import { formatPlazaPrice, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
 import PlazaModelName from './PlazaModelName.vue'
 
-const props = defineProps<{ models: PlazaModel[]; priceDisplay?: PlazaPriceDisplay }>()
+import PlazaNovelAINativeTools from './PlazaNovelAINativeTools.vue'
+
+const props = defineProps<{ models: PlazaModel[]; priceDisplay?: PlazaPriceDisplay; nativeTools?: NovelAINativeToolPricing }>()
 const { t } = useI18n()
 const slots = ['1mp', '2mp', '3mp']
 const sorted = computed(() => [...props.models].sort((a, b) => b.name.localeCompare(a.name)))

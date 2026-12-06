@@ -46,7 +46,7 @@
       />
       <PlazaMediaPricingTable v-else :models="bucket.models" :kind="bucket.kind" :group="group" :price-mode="priceMode" :price-display="priceDisplay" />
     </template>
-    <PlazaNovelAIAddonPricing v-if="naiModels.length" :models="naiModels" :price-display="priceDisplay" />
+    <PlazaNovelAIAddonPricing v-if="naiModels.length" :models="naiModels" :price-display="priceDisplay" :native-tools="group.novelai_native_tools" />
     <p v-if="!buckets.length && !naiModels.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
       {{ t('modelPlaza.detail.noModels') }}
     </p>

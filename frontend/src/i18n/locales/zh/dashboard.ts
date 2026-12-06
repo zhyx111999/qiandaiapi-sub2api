@@ -895,7 +895,9 @@ export default {
     },
     novelaiAddons: {
       title: 'NovelAI 附加功能',
-      description: '静态价目（USD），与上方生图像素档和参考图价格分开展示。',
+      description: '原生工具基础价格（USD）。实际扣费按适用倍率结算。',
+      channelTools: '按模型配置的渠道展示价',
+      nativePrice: '价格（{currency}）',
       feature: '功能',
       price: '价格（USD）',
       notes: '说明',
@@ -904,9 +906,9 @@ export default {
       director: 'Director（augment-image）',
       directorPrice: '按耗点计费 / Anlas × {price}',
       directorNote: '价格随工具和图像尺寸变化。当前 Opus 下，除抠图外的五种工具在 ≤1MP 时免费；免费档仍为免费。',
-      directorExamples: '当前 Opus 校准示例：抠图 512×512 为 20 Anlas（{backgroundSmall}），1024×1024 为 65 Anlas（{backgroundLarge}）；其余五种工具 1536×1024 为 30 Anlas（{otherLarge}）。',
+      directorExamples: '当前 Opus 校准示例中，抠图 512×512 为 {smallPoints} Anlas（{backgroundSmall}），1024×1024 为 {largePoints} Anlas（{backgroundLarge}）。其余五种工具 1536×1024 为 {otherPoints} Anlas（{otherLarge}）。',
       encodeVibe: 'Vibe 编码（encode-vibe）',
-      encodeVibeNote: '按编码图片张数计费。',
+      encodeVibeNote: '每次成功编码一张图。Medium 不支持此工具。',
       suggestTags: '标签建议（suggest-tags）',
       suggestTagsNote: '标签自动补全，不计费。',
       free: '免费'

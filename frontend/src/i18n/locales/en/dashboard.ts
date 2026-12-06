@@ -891,7 +891,9 @@ export default {
     },
     novelaiAddons: {
       title: 'NovelAI add-ons',
-      description: 'Static prices in USD, listed separately from the image pixel tiers and reference-image prices above.',
+      description: 'Base prices in USD for native tools. The applicable multiplier is applied at billing.',
+      channelTools: 'Channel display prices by model',
+      nativePrice: 'Price ({currency})',
       feature: 'Feature',
       price: 'Price (USD)',
       notes: 'Notes',
@@ -900,9 +902,9 @@ export default {
       director: 'Director (augment-image)',
       directorPrice: 'Anlas × {price}',
       directorNote: 'Price depends on the tool and image dimensions. With current Opus pricing, the five tools other than background removal are free at ≤1MP; free tiers remain free.',
-      directorExamples: 'Current Opus calibration: background removal at 512×512 costs 20 Anlas ({backgroundSmall}), and 1024×1024 costs 65 Anlas ({backgroundLarge}); the other five tools at 1536×1024 cost 30 Anlas ({otherLarge}).',
+      directorExamples: 'With current Opus pricing, background removal costs {smallPoints} Anlas ({backgroundSmall}) at 512×512 and {largePoints} Anlas ({backgroundLarge}) at 1024×1024. The other five tools cost {otherPoints} Anlas ({otherLarge}) at 1536×1024.',
       encodeVibe: 'Vibe encoding (encode-vibe)',
-      encodeVibeNote: 'Charged per encoded image.',
+      encodeVibeNote: 'Charged once per successfully encoded image. Unavailable for Medium models.',
       suggestTags: 'Tag suggestions (suggest-tags)',
       suggestTagsNote: 'Tag autocomplete, at no charge.',
       free: 'Free'
