@@ -539,7 +539,7 @@ func TestForwardNovelAIGenerationStillUsesFailover(t *testing.T) {
 	require.Empty(t, rec.Body.Bytes())
 }
 
-func TestForwardNovelAIGenerationStillHasImageAndReferenceResult(t *testing.T) {
+func TestForwardNovelAIUnusableBodyHasZeroDeliveredImages(t *testing.T) {
 	for _, op := range []string{"generate-image", "generate-image-stream"} {
 		req, err := ParseNovelAIRequest("/ai/"+op, "application/json", []byte(`{"model":"nai-diffusion-5-full","parameters":{"width":1536,"height":1024,"n_samples":2,"reference_image_multiple":["a","b"]}}`))
 		require.NoError(t, err)
@@ -556,10 +556,10 @@ func TestForwardNovelAIGenerationStillHasImageAndReferenceResult(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "generation", rec.Body.String())
 		require.Nil(t, result.NovelAINativeCostUSD)
-		require.Equal(t, 2, result.ImageCount)
+		require.Zero(t, result.ImageCount)
 		require.Equal(t, 2, result.ReferenceImageCount)
-		require.Equal(t, ImageBillingSize2K, result.ImageSize)
-		require.Equal(t, int64(1536*1024), result.ImagePixels)
+		require.Empty(t, result.ImageSize)
+		require.Zero(t, result.ImagePixels)
 		require.Equal(t, op == "generate-image-stream", result.Stream)
 		if result.Stream {
 			require.NotNil(t, result.FirstTokenMs)

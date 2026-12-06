@@ -247,6 +247,8 @@ var providerProfiles = map[string]*ProviderProfile{
 			"nai-diffusion-5-curated",
 			"nai-diffusion-5-full",
 			"nai-diffusion-5-full-inpainting",
+			"nai-diffusion-5-full-medium",
+			"nai-diffusion-5-full-medium-inpainting",
 		},
 		// 默认指向同一 Compose 网络里的 nai-station 网关；账号可按需改 base_url。
 		Modes: map[string]ProviderEndpoints{

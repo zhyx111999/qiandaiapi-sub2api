@@ -282,6 +282,15 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 		s.updateGrokUsageFromResponse(withGrokTeamRateLimitModel(ctx, upstreamModel), account, resp.Header, resp.StatusCode)
 	}
 
+	// Use the actual upstream model when a public alias was resolved.
+	var generation *NovelAIGeneration
+	if account.Platform == PlatformNovelAI {
+		var parseErr error
+		generation, _, _, parseErr = novelAIChatGeneration(upstreamModel, upstreamBody)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+	}
 	// 8. Forward response
 	var forwardErr error
 	if clientStream {
@@ -292,8 +301,11 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 	if result != nil {
 		addOpenAIUsage(&result.Usage, bridgeUsage)
 		result.UpstreamEndpoint = grokChatRawEndpoint
-		if account.Platform == PlatformNovelAI && result.ImageCount > 0 {
-			result.ReferenceImageCount = novelAIChatReferenceCount(upstreamBody)
+		if generation != nil {
+			if result.NovelAIGeneration != nil {
+				generation.Pixels = result.NovelAIGeneration.Pixels
+			}
+			generation.apply(result)
 		}
 	}
 	return result, forwardErr
@@ -362,6 +374,13 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	pendingErrorBytes := 0
 	stagingError := false
 
+	observeWritten := func(line string) {
+		if novelAIImages != nil {
+			if payload, ok := extractOpenAISSEDataLine(line); ok {
+				novelAIImages.Observe(payload)
+			}
+		}
+	}
 	writeLine := func(line string) {
 		if clientDisconnected {
 			return
@@ -381,6 +400,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 					)
 					return
 				}
+				observeWritten(pending)
 			}
 			pendingLines = pendingLines[:0]
 			clientOutputStarted = true
@@ -391,7 +411,9 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 				zap.Error(werr),
 				zap.String("request_id", requestID),
 			)
+			return
 		}
+		observeWritten(line)
 	}
 
 	for scanner.Scan() {
@@ -425,6 +447,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 						clientDisconnected = true
 						break
 					}
+					observeWritten(pending)
 				}
 				pendingLines = nil
 				for _, pending := range pendingErrorLines {
@@ -448,7 +471,6 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 
 		if payload, ok := extractOpenAISSEDataLine(line); ok {
-			novelAIImages.Observe(payload)
 			if u := extractCCStreamUsage(payload); u != nil {
 				regionalUsagePayload = []byte(payload)
 				mergeOpenAIProtectionUsageEvidence(usage, u)
@@ -579,6 +601,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 					)
 					break
 				}
+				observeWritten(pending)
 			}
 			if !clientDisconnected {
 				c.Writer.Flush()
@@ -688,7 +711,7 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 		c.Writer.Header().Set("Content-Type", "application/json")
 	}
 	c.Writer.WriteHeader(http.StatusOK)
-	_, _ = c.Writer.Write(respBody)
+	written, writeErr := c.Writer.Write(respBody)
 
 	result := &OpenAIForwardResult{
 		RequestID:                     requestID,
@@ -706,7 +729,9 @@ func (s *OpenAIGatewayService) bufferRawChatCompletions(
 		Duration:                      requesttiming.Now(c.Request.Context()).Sub(startTime),
 	}
 	novelAIImages := newNovelAIChatImages(account)
-	novelAIImages.Observe(string(respBody))
+	if written == len(respBody) && writeErr == nil {
+		novelAIImages.Observe(string(respBody))
+	}
 	novelAIImages.Apply(result)
 	return result, nil
 }

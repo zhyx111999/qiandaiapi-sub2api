@@ -328,6 +328,7 @@ type OpenAIForwardResult struct {
 	// nil preserves generation pricing; nonnil zero means explicitly free.
 	// It takes precedence over all model/channel/token/image price cards.
 	NovelAINativeCostUSD *float64
+	NovelAIGeneration    *NovelAIGeneration
 	// NovelAINativeRateMultiplier is the reservation-time native rate snapshot.
 	// It must accompany a native quote, including explicit-free requests.
 	NovelAINativeRateMultiplier *float64

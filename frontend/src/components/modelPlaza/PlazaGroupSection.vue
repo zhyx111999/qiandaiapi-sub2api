@@ -45,9 +45,9 @@
         :peak-window="peakWindow"
       />
       <PlazaMediaPricingTable v-else :models="bucket.models" :kind="bucket.kind" :group="group" :price-mode="priceMode" :price-display="priceDisplay" />
-      <PlazaNovelAIAddonPricing v-if="bucket.kind === novelAIAddonKind" :price-display="priceDisplay" />
     </template>
-    <p v-if="!buckets.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
+    <PlazaNovelAIAddonPricing v-if="naiModels.length" :models="naiModels" :price-display="priceDisplay" />
+    <p v-if="!buckets.length && !naiModels.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
       {{ t('modelPlaza.detail.noModels') }}
     </p>
   </section>
@@ -78,13 +78,8 @@ const props = defineProps<{
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const buckets = computed(() => partitionByPriceKind(props.group.models))
-
-// Follow the visible NovelAI image table (including composite groups), once per group.
-// Prefer the pixel/resolution table; flat-price NovelAI models use the request table instead.
-const novelAIAddonKind = computed(() => buckets.value.find((bucket) =>
-  bucket.kind !== 'token' && bucket.models.some((model) => model.platform === 'novelai')
-)?.kind)
+const naiModels = computed(() => props.group.models.filter(model => model.platform === 'novelai'))
+const buckets = computed(() => partitionByPriceKind(props.group.models.filter(model => model.platform !== 'novelai')))
 
 /** 高峰窗口描述(含倍率与服务器时区标注);分组未启用高峰为空串。 */
 const peakWindow = computed(() => {

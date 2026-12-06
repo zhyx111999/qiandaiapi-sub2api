@@ -64,11 +64,11 @@ func TestNovelAIChatForwardAndSettle(t *testing.T) {
 			want                          float64
 		}{
 			{name: "v5_portrait_discount", width: 832, height: 1216, want: .025},
-			{name: "actual_square_pixel_tier", width: 1216, height: 1216, want: .25},
-			{name: "independent_image_rate", width: 832, height: 1216, independent: true, want: .05},
-			{name: "reference_surcharge", width: 832, height: 1216, ref: true, want: .0625},
-			{name: "explicit_free_tier", width: 832, height: 1216, free: true},
-			{name: "explicit_token_card", width: 832, height: 1216, token: true, want: .0000165},
+			{name: "actual_square_pixel_tier", width: 1216, height: 1216, want: .18},
+			{name: "independent_image_rate", width: 832, height: 1216, independent: true, want: .025},
+			{name: "reference_surcharge", width: 832, height: 1216, ref: true, want: .05},
+			{name: "explicit_free_tier", width: 832, height: 1216, free: true, want: .025},
+			{name: "explicit_token_card", width: 832, height: 1216, token: true, want: .025},
 		} {
 			t.Run(fmt.Sprintf("%s/stream=%t", tc.name, stream), func(t *testing.T) {
 				usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
@@ -132,7 +132,7 @@ func TestNovelAIChatForwardAndSettle(t *testing.T) {
 				require.Equal(t, 1, usageRepo.lastLog.ImageCount)
 				require.InDelta(t, tc.want, usageRepo.lastLog.ActualCost, 1e-12)
 				require.InDelta(t, tc.want, userRepo.lastAmount, 1e-12)
-				if tc.free {
+				if tc.want == 0 {
 					require.Zero(t, userRepo.deductCalls)
 				} else {
 					require.Equal(t, 1, userRepo.deductCalls)
@@ -175,6 +175,8 @@ func TestNovelAIChatReferencesUseFinalUserPayload(t *testing.T) {
 		{`{"messages":[{"role":"user","content":"{\"character_references\":[{\"image\":\"old\"}]}"},{"role":"assistant","content":"image"},{"role":"user","content":"new prompt"}]}`, 0},
 		{`{"messages":[{"role":"user","content":"{\"image\":\"base\",\"character_references\":[{\"image\":\" \"},{\"image\":\"data:image/png;base64,\"}]}"}]}`, 0},
 	} {
-		require.Equal(t, tc.want, novelAIChatReferenceCount([]byte(tc.body)))
+		g, _, _, err := novelAIChatGeneration("nai-diffusion-4-5-full", []byte(tc.body))
+		require.NoError(t, err)
+		require.Equal(t, tc.want, g.Precise)
 	}
 }

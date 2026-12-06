@@ -1,15 +1,13 @@
 package service
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/tidwall/gjson"
 )
 
-// novelAIChatImages reads the image facts carried by nai-station's Chat
-// response. The response and upstream token usage remain unchanged. The shared
-// billing pipeline then applies the existing channel/group image or token price.
-// Only assistant output is observed; images mentioned in prompts are not output.
+// Only completed Markdown images in assistant output are recorded.
 type novelAIChatImages struct {
 	choices map[int]*strings.Builder
 }
@@ -47,8 +45,7 @@ func (o *novelAIChatImages) Apply(result *OpenAIForwardResult) {
 	if o == nil || result == nil {
 		return
 	}
-	count := 0
-	var width, height int64
+	g := defaultNovelAIGeneration(result.UpstreamModel)
 	for _, text := range o.choices {
 		remaining := text.String()
 		for {
@@ -69,52 +66,60 @@ func (o *novelAIChatImages) Apply(result *OpenAIForwardResult) {
 			if !strings.HasPrefix(imageURL, "data:image/png;base64,") {
 				continue
 			}
-			w, h, valid := parseImageBillingDimensions(detectOpenAIImageResultSize(imageURL))
-			if !valid {
-				continue
-			}
-			count++
-			if int64(w)*int64(h) > width*height {
-				width, height = int64(w), int64(h)
+			if area := novelAIBase64Area(imageURL); area > 0 {
+				g.Pixels = append(g.Pixels, area)
 			}
 		}
 	}
-	result.ImageCount = count
-	if count > 0 {
-		result.ImagePixels = width * height
-		result.ImageSize = NovelAIImageBillingTier(width, height)
-		// Do not set ImageOutputSize: generic longest-edge resolution would
-		// override NovelAI's area-based tier (e.g. 832x1216 belongs to 1K).
-	}
+	g.apply(result)
 }
 
-// nai-station reads only the final user message, either a string or a single
-// text part. Character references are the Chat compatibility layer's supported
-// reference input; img2img/inpainting input and earlier messages are not extras.
-func novelAIChatReferenceCount(body []byte) int {
-	messages := gjson.GetBytes(body, "messages").Array()
-	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Get("role").String() != "user" {
+// The last user message accepts plain text or a JSON drawing payload.
+func novelAIChatPayload(body []byte) map[string]json.RawMessage {
+	msgs := gjson.GetBytes(body, "messages").Array()
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Get("role").String() != "user" {
 			continue
 		}
-		content := messages[i].Get("content")
+		content := msgs[i].Get("content")
 		if content.IsArray() {
 			parts := content.Array()
 			if len(parts) != 1 || parts[0].Get("type").String() != "text" {
-				return 0
+				return nil
 			}
 			content = parts[0].Get("text")
 		}
-		if content.Type != gjson.String || !gjson.Valid(content.Str) {
-			return 0
-		}
-		count := 0
-		for _, ref := range gjson.Get(content.Str, "character_references").Array() {
-			if novelAIReferenceAsset(ref.Get("image").String()) {
-				count++
-			}
-		}
-		return count
+		return novelAIJSONObject([]byte(content.String()))
 	}
-	return 0
+	return nil
+}
+
+func novelAIChatGeneration(model string, body []byte) (*NovelAIGeneration, int64, int64, error) {
+	g := defaultNovelAIGeneration(model)
+	fields := novelAIChatPayload(body)
+	i2i, inpaint := novelAIJSONObject(fields["i2i"]), novelAIJSONObject(fields["inpaint"])
+	var strength json.RawMessage
+	if i2i != nil {
+		strength = i2i["strength"]
+	} else if inpaint != nil {
+		strength = inpaint["strength"]
+	}
+	if err := g.params(fields["steps"], strength); err != nil {
+		return nil, 0, 0, err
+	}
+	g.Vibes = novelAIReferenceEntries(novelAIJSONObject(fields["controlnet"])["images"])
+	g.Precise = novelAIReferenceEntries(fields["character_references"])
+	var size []int64
+	if json.Unmarshal(fields["size"], &size) == nil && len(size) == 2 {
+		return g, size[0], size[1], nil
+	}
+	return g, 1216, 832, nil
+}
+
+func NovelAIChatEstimate(model string, body []byte) (float64, error) {
+	g, w, h, err := novelAIChatGeneration(model, body)
+	if err != nil {
+		return 0, err
+	}
+	return g.Estimate(w, h, 1), nil
 }

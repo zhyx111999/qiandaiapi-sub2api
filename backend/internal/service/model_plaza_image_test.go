@@ -71,9 +71,12 @@ func TestListGroups_MarksImageModels(t *testing.T) {
 	require.Nil(t, images["gpt-image-9"])
 	// Billed per image: an image model whatever the catalog says.
 	require.NotNil(t, images["house-image"])
-	// NovelAI: total-pixel tiers and the built-in v5 reference price.
+	// NovelAI uses the unscaled channel card and exposes its capabilities.
 	nai := images["nai-diffusion-5-full"]
 	require.NotNil(t, nai)
 	require.Equal(t, plazaNovelAIImageTiers, nai.Tiers)
-	require.Equal(t, DefaultReferenceImagePrice("nai-diffusion-5-full"), *nai.ReferenceImagePrice)
+	require.Nil(t, nai.ReferenceImagePrice)
+	require.True(t, nai.NovelAI.Precise)
+	require.False(t, nai.NovelAI.Vibe)
+	require.Empty(t, nai.NovelAI.Prices)
 }

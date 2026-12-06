@@ -34,7 +34,7 @@ function mountSection(overrides: Partial<ModelPlazaGroup> = {}) {
 const NOTE = 'modelPlaza.detail.longContextDisabledNote'
 
 describe('PlazaGroupSection', () => {
-  it.each(['novelai', 'composite'])('inserts one static NovelAI add-on block directly after the pixel table (%s)', async (platform) => {
+  it.each(['novelai', 'composite'])('shows one NovelAI card table for all visible NAI models (%s)', async (platform) => {
     const wrapper = mountSection({
       platform,
       rate_multiplier: 3,
@@ -48,9 +48,8 @@ describe('PlazaGroupSection', () => {
     })
     expect(wrapper.findAllComponents(PlazaNovelAIAddonPricing)).toHaveLength(1)
     const addon = wrapper.findComponent(PlazaNovelAIAddonPricing)
-    const pixelTable = wrapper.findAllComponents(PlazaMediaPricingTable).find((table) => table.props('kind') === 'resolution')!
-    expect(addon.element.previousElementSibling).toBe(pixelTable.element)
-    expect(addon.props()).toEqual({}) // Static prices are not derived from model/group multipliers.
+    expect(addon.props('models')).toHaveLength(2)
+    expect(wrapper.findAllComponents(PlazaMediaPricingTable)).toHaveLength(0)
     await wrapper.setProps({ priceMode: 'official' })
     expect(wrapper.findAllComponents(PlazaNovelAIAddonPricing)).toHaveLength(1)
   })
@@ -60,9 +59,8 @@ describe('PlazaGroupSection', () => {
       platform: 'novelai',
       models: [novelAIPixelModel([0.05, 0.05, 0.05, 0.05, 0.05])]
     })
-    const media = wrapper.findComponent(PlazaMediaPricingTable)
-    expect(media.props('kind')).toBe('request')
-    expect(wrapper.findComponent(PlazaNovelAIAddonPricing).element.previousElementSibling).toBe(media.element)
+    expect(wrapper.findComponent(PlazaMediaPricingTable).exists()).toBe(false)
+    expect(wrapper.findComponent(PlazaNovelAIAddonPricing).props('models')).toHaveLength(1)
   })
 
   it('hides add-ons for other providers, an empty group, and NovelAI filtered out of a composite group', async () => {

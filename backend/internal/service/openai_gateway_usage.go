@@ -182,7 +182,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.regionalMetering != nil {
 		return errors.New("legacy billing disabled for metered request")
 	}
-	if result.UsageUnavailable && !(result.ImageCount > 0 && input.APIKey != nil && imageMinimumCharge(input.APIKey.Group, input.OriginalModel, result.Model) > 0) {
+	if result.UsageUnavailable && result.NovelAIGeneration == nil && !(result.ImageCount > 0 && input.APIKey != nil && imageMinimumCharge(input.APIKey.Group, input.OriginalModel, result.Model) > 0) {
 		return errors.New("upstream usage unavailable; token usage was not recorded and request was not billed")
 	}
 	if s.rateLimitService != nil && input.Account != nil && input.Account.Platform == PlatformOpenAI {
@@ -224,8 +224,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		if err != nil {
 			return err
 		}
+	} else if result.NovelAIGeneration != nil {
+		multiplier = s.NovelAIUserRate(ctx, apiKey)
 	} else {
-		// Generation and other protocols preserve their existing rate behavior.
+		// Other protocols preserve their existing rate behavior.
 		multiplier = s.openAIUsageBaseMultiplier(ctx, apiKey, account, user.ID)
 	}
 	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。
@@ -455,7 +457,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		videoDurationSeconds := result.VideoBillingDuration()
 		usageLog.VideoDurationSeconds = &videoDurationSeconds
 	}
-	if cost != nil && result.HeaderTimeoutRetries > 0 {
+	if cost != nil && result.HeaderTimeoutRetries > 0 && result.NovelAIGeneration == nil {
 		// A submitted header-timeout attempt may already have been billed by the
 		// upstream. Charge the caller one successful-request unit per retry and
 		// include the same amount in the account cost statistics.
@@ -481,7 +483,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		usageLog.ActualCost = cost.ActualCost
 		usageLog.LongContextBillingApplied = cost.LongContextBillingApplied
 	}
-	if result.NovelAINativeCostUSD != nil {
+	if result.NovelAINativeCostUSD != nil || result.NovelAIGeneration != nil {
 		usageLog.RateMultiplier = math.Max(0, baseMultiplier)
 	} else if isVideoUsage && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
 		usageLog.RateMultiplier = videoMultiplier
@@ -647,6 +649,9 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 	modelLongContextExempt bool,
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
+	if result != nil && result.NovelAIGeneration != nil {
+		return result.NovelAIGeneration.cost(webSearchMultiplier), nil
+	}
 	if result != nil && result.NovelAINativeCostUSD != nil {
 		// Endpoint tariffs (including explicit zero) precede channel/model,
 		// token, image and reference prices. Only the reservation-time snapshot

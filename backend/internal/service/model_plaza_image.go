@@ -1,5 +1,7 @@
 package service
 
+import "strings"
+
 // Image models in the model plaza. A model generates images when the pricing catalog says so
 // (the model-price repo, LiteLLM's mode "image_generation"), when NovelAI serves it (NovelAI is
 // not in the catalog), or when its price is per image. The plaza shows such a model by billing
@@ -21,7 +23,42 @@ type PlazaImageTier struct {
 }
 
 // PlazaImage marks an image-generation model.
+// NovelAIPlazaCard contains unscaled values from the channel card. Missing prices stay absent.
+type NovelAIPlazaCard struct {
+	Prices  map[string]float64 `json:"prices"`
+	Vibe    bool               `json:"vibe"`
+	Precise bool               `json:"precise"`
+	Encode  bool               `json:"encode"`
+}
+
+func novelAIPlazaCard(model string, p *ChannelModelPricing) *NovelAIPlazaCard {
+	card := &NovelAIPlazaCard{Prices: make(map[string]float64), Vibe: novelAIV45(model),
+		Precise: novelAIV45(model) || (CanonicalNovelAIPriceFamily(model) == novelAIFamilyV5 && !novelAIMedium(model)), Encode: !novelAIMedium(model)}
+	if p == nil {
+		return card
+	}
+	for _, iv := range p.Intervals {
+		key := strings.ToLower(strings.TrimSpace(iv.TierLabel))
+		if iv.PerRequestPrice != nil && key != "" {
+			card.Prices[key] = *iv.PerRequestPrice
+		}
+	}
+	for _, slot := range []struct {
+		key  string
+		area int64
+	}{{"1mp", novelAIPixels1K}, {"2mp", 2 * novelAIPixels1K}, {"3mp", 3 * novelAIPixels1K}} {
+		if _, ok := card.Prices[slot.key]; ok {
+			continue
+		}
+		if iv := NovelAIPixelTier(p.Intervals, slot.area); iv != nil {
+			card.Prices[slot.key] = *iv.PerRequestPrice
+		}
+	}
+	return card
+}
+
 type PlazaImage struct {
+	NovelAI *NovelAIPlazaCard
 	// Tiers in ascending order, under the model's tier rule.
 	Tiers []PlazaImageTier
 	// ReferenceImagePrice is the surcharge per reference image (USD, before multipliers, settled
@@ -57,6 +94,10 @@ func (s *ModelPlazaService) plazaImage(m *PlazaModel, g *Group) *PlazaImage {
 		return nil
 	}
 	image := &PlazaImage{Tiers: tiers}
+	if m.Platform == PlatformNovelAI {
+		image.NovelAI = novelAIPlazaCard(m.Name, m.Pricing)
+		return image
+	}
 	if price := ReferenceImageUnitPrice(g, m.Name); price > 0 {
 		image.ReferenceImagePrice = &price
 	}

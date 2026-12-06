@@ -888,6 +888,11 @@ export default {
       perSecond: '按秒计费',
       perImage: '按图片计费'
     },
+    novelaiCard: {
+      steps: '23 步', edits: '图生图 / 局部重绘', strength: '按强度计费', vibe: '氛围迁移', precise: '精准参考',
+      unsupported: '不支持', missing: '未配置', perImage: '/ 张', perCall: '/ 次',
+      note: '渠道价卡为展示参考。实际扣费按交付图片、参考图和有效分组倍率计算，以账单为准。'
+    },
     novelaiAddons: {
       title: 'NovelAI 附加功能',
       description: '静态价目（USD），与上方生图像素档和参考图价格分开展示。',

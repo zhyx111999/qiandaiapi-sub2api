@@ -884,6 +884,11 @@ export default {
       perSecond: 'Per second',
       perImage: 'Per image'
     },
+    novelaiCard: {
+      steps: '23 steps', edits: 'Img2img / inpainting', strength: 'By strength', vibe: 'Vibe Transfer', precise: 'Precise Reference',
+      unsupported: 'Unsupported', missing: 'Not configured', perImage: '/ image', perCall: '/ call',
+      note: 'Channel prices are for reference. Your bill uses delivered images, reference images and your effective group rate.'
+    },
     novelaiAddons: {
       title: 'NovelAI add-ons',
       description: 'Static prices in USD, listed separately from the image pixel tiers and reference-image prices above.',

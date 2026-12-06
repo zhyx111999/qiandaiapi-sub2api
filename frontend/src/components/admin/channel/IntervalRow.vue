@@ -76,8 +76,11 @@
           {{ pixelTiers ? t('admin.channels.form.pixelTier') : mode === 'image' ? t('admin.channels.form.resolution') : t('admin.channels.form.tierLabel') }}
         </label>
         <input :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
-          type="text" class="input mt-0.5 text-xs" :placeholder="pixelTiers ? '1MP / 1.5MP' : mode === 'image' ? '1K / 2K / 4K' : ''" />
+          :list="pixelTiers ? listId : undefined" type="text" class="input mt-0.5 text-xs" :placeholder="pixelTiers ? '1MP / 2MP / 3MP' : mode === 'image' ? '1K / 2K / 4K' : ''" />
       </div>
+      <datalist v-if="pixelTiers" :id="listId">
+        <option v-for="label in ['1MP','2MP','3MP','vibe-transfer','precise-reference','encode-vibe','upscale','director','suggest-tags']" :key="label" :value="label" />
+      </datalist>
       <div :class="pixelTiers ? 'w-28' : 'w-20'">
         <label class="text-xs text-gray-400">
           {{ pixelTiers ? t('admin.channels.form.minPixels') : t('admin.channels.form.minTokens') }}
@@ -105,6 +108,8 @@
 </template>
 
 <script setup lang="ts">
+import { useId } from 'vue'
+const listId = useId()
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'

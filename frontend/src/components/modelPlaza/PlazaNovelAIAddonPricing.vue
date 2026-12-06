@@ -1,93 +1,69 @@
 <template>
-  <section class="border-t border-gray-100 dark:border-dark-700/60" data-testid="novelai-addon-pricing">
-    <header class="px-5 pb-2 pt-4">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('modelPlaza.novelaiAddons.title') }}</h3>
-      <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('modelPlaza.novelaiAddons.description') }}</p>
-    </header>
+  <section class="border-t border-gray-100 dark:border-dark-700" data-testid="novelai-addon-pricing">
     <div class="plaza-table max-w-full overflow-x-auto">
-      <table class="w-full min-w-[640px] table-fixed border-collapse text-sm tabular-nums">
-        <colgroup>
-          <col class="w-44 xl:w-60 2xl:w-[280px]" />
-          <col class="w-[30%]" />
-          <col />
-        </colgroup>
-        <thead>
-          <tr class="text-left text-xs font-semibold text-gray-500 dark:text-dark-400">
-            <th scope="col" class="py-2.5 pl-5 pr-4">{{ t('modelPlaza.novelaiAddons.feature') }}</th>
-            <th scope="col" class="px-3 py-2.5">{{ t('modelPlaza.novelaiAddons.price') }}</th>
-            <th scope="col" class="py-2.5 pl-3 pr-5">{{ t('modelPlaza.novelaiAddons.notes') }}</th>
+      <table class="nai-price-table w-full table-fixed border-collapse text-left text-sm tabular-nums">
+        <colgroup><col class="w-[448px] xl:w-[480px] 2xl:w-[560px]" /><col v-for="n in 6" :key="n" /></colgroup>
+        <thead class="text-xs text-gray-500 dark:text-dark-400">
+          <tr>
+            <th scope="col">{{ t('modelPlaza.table.model') }}</th>
+            <th v-for="slot in slots" :key="slot" scope="col">{{ slot.toUpperCase() }} × {{ t('modelPlaza.novelaiCard.steps') }}</th>
+            <th scope="col">{{ t('modelPlaza.novelaiCard.edits') }}</th>
+            <th scope="col">{{ t('modelPlaza.novelaiCard.vibe') }}</th>
+            <th scope="col">{{ t('modelPlaza.novelaiCard.precise') }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="addon in ADDONS" :key="addon.id" :data-addon="addon.id" class="border-t border-gray-100 dark:border-dark-800">
-            <th scope="row" class="py-3 pl-5 pr-4 text-left align-top font-semibold text-gray-900 dark:text-white">
-              {{ t(addon.nameKey) }}
-            </th>
-            <td class="px-3 py-3 align-top">
-              <template v-if="'price' in addon">
-                <span class="plaza-price whitespace-nowrap">{{ formatPrice(addon.price) }}</span>
-                <span class="ml-1 text-xs text-gray-400 dark:text-dark-500">{{ t(addon.unitKey) }}</span>
-              </template>
-              <span v-else class="plaza-price">{{ t(addon.priceKey, { price: formatPrice(USD_PER_ANLAS) }) }}</span>
-            </td>
-            <td class="py-3 pl-3 pr-5 align-top text-xs leading-5 text-gray-500 dark:text-dark-400">{{ t(addon.noteKey) }}</td>
+          <tr v-for="model in sorted" :key="model.name" class="border-t border-gray-100 dark:border-dark-800">
+            <th scope="row"><PlazaModelName :name="model.name" /></th>
+            <td v-for="slot in slots" :key="slot">{{ price(model, slot) }}</td>
+            <td>{{ t('modelPlaza.novelaiCard.strength') }}</td>
+            <td>{{ reference(model, 'vibe', 'vibe-transfer') }}</td>
+            <td>{{ reference(model, 'precise', 'precise-reference') }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="px-5 pb-4 pt-2 text-xs leading-5 text-gray-500 dark:text-dark-400" data-testid="novelai-director-examples">
-      {{ t('modelPlaza.novelaiAddons.directorExamples', {
-        backgroundSmall: formatPrice(20 * USD_PER_ANLAS),
-        backgroundLarge: formatPrice(65 * USD_PER_ANLAS),
-        otherLarge: formatPrice(30 * USD_PER_ANLAS)
-      }) }}
-    </p>
+    <p class="px-5 py-3 text-xs text-gray-500 dark:text-dark-400">{{ t('modelPlaza.novelaiCard.note') }}</p>
+    <div v-if="toolRows.length" class="space-y-1 px-5 pb-4 text-xs">
+      <p v-for="tool in toolRows" :key="tool.model + tool.key">
+        {{ tool.model }} · {{ t(tool.label) }} · {{ tool.price }} {{ t('modelPlaza.novelaiCard.perCall') }}
+      </p>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { PlazaModel } from '@/api/modelPlaza'
 import { formatPlazaPrice, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
+import PlazaModelName from './PlazaModelName.vue'
 
-const props = defineProps<{ priceDisplay?: PlazaPriceDisplay }>()
+const props = defineProps<{ models: PlazaModel[]; priceDisplay?: PlazaPriceDisplay }>()
 const { t } = useI18n()
-const formatPrice = (value: number) => formatPlazaPrice(value, 1, 'credit', props.priceDisplay)
-
-// Static add-on prices, separate from the generation pixel tiers and reference-image prices.
-// Director uses the calibrated Opus Anlas charge; a zero-Anlas tier stays free.
-const USD_PER_ANLAS = 0.01
-const ADDONS = [
-  {
-    id: 'upscale',
-    nameKey: 'modelPlaza.novelaiAddons.upscale',
-    price: 0.01,
-    unitKey: 'modelPlaza.table.perUnitRequest',
-    noteKey: 'modelPlaza.novelaiAddons.upscaleNote'
-  },
-  {
-    id: 'director',
-    nameKey: 'modelPlaza.novelaiAddons.director',
-    priceKey: 'modelPlaza.novelaiAddons.directorPrice',
-    noteKey: 'modelPlaza.novelaiAddons.directorNote'
-  },
-  {
-    id: 'encode-vibe',
-    nameKey: 'modelPlaza.novelaiAddons.encodeVibe',
-    price: 0.02,
-    unitKey: 'modelPlaza.table.perUnitImage',
-    noteKey: 'modelPlaza.novelaiAddons.encodeVibeNote'
-  },
-  {
-    id: 'suggest-tags',
-    nameKey: 'modelPlaza.novelaiAddons.suggestTags',
-    priceKey: 'modelPlaza.novelaiAddons.free',
-    noteKey: 'modelPlaza.novelaiAddons.suggestTagsNote'
-  }
-] as const
+const slots = ['1mp', '2mp', '3mp']
+const sorted = computed(() => [...props.models].sort((a, b) => b.name.localeCompare(a.name)))
+const tools = { 'encode-vibe': 'encodeVibe', upscale: 'upscale', director: 'director', 'suggest-tags': 'suggestTags' }
+function price(model: PlazaModel, key: string) {
+  const value = model.image?.novelai?.prices[key]
+  return value == null ? t('modelPlaza.novelaiCard.missing') : formatPlazaPrice(value, 1, 'usd', props.priceDisplay)
+}
+function reference(model: PlazaModel, capability: 'vibe' | 'precise', key: string) {
+  const card = model.image?.novelai
+  if (!card) return t('modelPlaza.novelaiCard.missing')
+  if (!card[capability]) return t('modelPlaza.novelaiCard.unsupported')
+  const value = price(model, key)
+  return card.prices[key] == null ? value : `${value} ${t('modelPlaza.novelaiCard.perImage')}`
+}
+const toolRows = computed(() => sorted.value.flatMap(model =>
+  Object.entries(tools).filter(([key]) => model.image?.novelai?.prices[key] != null && (key !== 'encode-vibe' || model.image.novelai.encode))
+    .map(([key, label]) => ({ model: model.name, key, label: 'modelPlaza.novelaiAddons.' + label, price: price(model, key) }))
+))
 </script>
 
 <style scoped>
-.plaza-price {
-  @apply font-mono text-[15px] font-semibold text-primary-700 dark:text-primary-300;
-}
+.nai-price-table { min-width: 1150px; }
+.nai-price-table th, .nai-price-table td { padding: 0.75rem; }
+.nai-price-table th:first-child { padding-left: 1.25rem; }
+@media (min-width: 1536px) { .nai-price-table { min-width: 1290px; } }
 </style>

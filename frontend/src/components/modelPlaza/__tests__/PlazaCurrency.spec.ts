@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
 import PlazaMediaPricingTable from '../PlazaMediaPricingTable.vue'
 import PlazaNovelAIAddonPricing from '../PlazaNovelAIAddonPricing.vue'
-import { plazaGroup, tokenModel } from './plazaFixtures'
+import { novelAIPixelModel, plazaGroup, tokenModel } from './plazaFixtures'
 import { defaultPlazaCurrencySettings, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key }) }))
@@ -15,14 +15,12 @@ const display: PlazaPriceDisplay = {
 }
 
 describe('Qiandai plaza upstream currency integration', () => {
-  it('converts native NovelAI utility base fees with the same wallet currency', () => {
-    const wrapper = mount(PlazaNovelAIAddonPricing, { props: { priceDisplay: {
-      usdToCny: 7, settings: { ...defaultPlazaCurrencySettings(), customer_currency: 'CNY' }
-    } } })
-    expect(wrapper.get('[data-addon="upscale"]').text()).toContain('¥0.07')
-    expect(wrapper.get('[data-addon="encode-vibe"]').text()).toContain('¥0.14')
-    expect(wrapper.get('[data-testid="novelai-director-examples"]').text()).toContain('¥1.40')
-    wrapper.unmount()
+  it('displays the USD values from the NovelAI channel without a wallet multiplier', () => {
+    const model = novelAIPixelModel([1, 2, 3, 4, 5])
+    model.image!.novelai = { prices: { '1mp': 9.99, 'encode-vibe': 0.13 }, vibe: false, precise: false, encode: true }
+    const wrapper = mount(PlazaNovelAIAddonPricing, { props: { models: [model], priceDisplay: display } })
+    expect(wrapper.text()).toContain('$9.99')
+    expect(wrapper.text()).toContain('$0.13')
   })
 
   it('keeps discounted wallet prices separate from official model-specific currency', () => {

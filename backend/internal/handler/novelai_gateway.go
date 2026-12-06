@@ -112,8 +112,8 @@ func (h *OpenAIGatewayHandler) NovelAI(c *gin.Context) {
 		return
 	}
 	if !req.IsNativeUtility() {
-		inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription,
-			service.InflightEstimateRequest{Model: req.Model, BodyBytes: len(body), Kind: service.InflightEstimateImage, Units: req.Samples})
+		amount := req.Generation.Estimate(req.Width, req.Height, req.Samples) * h.gatewayService.NovelAIUserRate(c.Request.Context(), apiKey)
+		inflightDone, inflightErr := h.reserveNovelAIGeneration(c, apiKey, subscription, amount)
 		if inflightErr != nil {
 			h.novelAIBillingError(c, inflightErr, streamStarted)
 			return

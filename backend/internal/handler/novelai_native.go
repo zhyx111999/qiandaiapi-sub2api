@@ -101,6 +101,16 @@ func (h *OpenAIGatewayHandler) allowNovelAINativeModel(c *gin.Context, apiKey *s
 	return true
 }
 
+func (h *OpenAIGatewayHandler) reserveNovelAIGeneration(c *gin.Context, key *service.APIKey, subscription *service.UserSubscription, amount float64) (func(), error) {
+	ctx := c.Request.Context()
+	r, err := h.billingCacheService.ReserveFixedCharge(ctx, key.User, key, key.Group, subscription, amount)
+	if err != nil || r == nil {
+		return inflightNoop, err
+	}
+	c.Request = c.Request.WithContext(service.WithInflightReservation(ctx, r))
+	return r.HandlerDone, nil
+}
+
 func (h *OpenAIGatewayHandler) reserveNovelAINativeCharge(c *gin.Context, apiKey *service.APIKey,
 	subscription *service.UserSubscription, account *service.Account, req *service.NovelAIRequest) (func(), error) {
 	if req.NativeCostUSD == nil {
@@ -108,6 +118,9 @@ func (h *OpenAIGatewayHandler) reserveNovelAINativeCharge(c *gin.Context, apiKey
 	}
 	ctx := c.Request.Context()
 	rate := h.gatewayService.ResolveNovelAINativeRateMultiplier(ctx, apiKey, account)
+	if req.Operation == service.NovelAIEncodeVibe {
+		rate = h.gatewayService.NovelAIUserRate(ctx, apiKey)
+	}
 	amount := *req.NativeCostUSD * rate
 	if rate < 0 || math.IsNaN(rate) || math.IsInf(rate, 0) || amount < 0 || math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return inflightNoop, service.ErrBillingServiceUnavailable

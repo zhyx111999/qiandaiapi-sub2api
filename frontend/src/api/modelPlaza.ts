@@ -72,6 +72,7 @@ export interface PlazaImageTier {
 
 /** 生图模型：档位按升序；每张参考图单价（USD，未乘倍率）免费时缺省。 */
 export interface PlazaImageInfo {
+  novelai?: { prices: Record<string, number>; vibe: boolean; precise: boolean; encode: boolean }
   tiers: PlazaImageTier[]
   reference_image_price?: number
 }

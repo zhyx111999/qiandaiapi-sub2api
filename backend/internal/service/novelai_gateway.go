@@ -64,6 +64,7 @@ type NovelAIRequest struct {
 	Width, Height int64
 	// ReferenceImages counts the vibe / character references sent with a native generation.
 	ReferenceImages int
+	Generation      *NovelAIGeneration
 	// Prompt is the positive prompt text (Images prompt; native input, v4 base and character
 	// captions), audited like an OpenAI Images prompt.
 	Prompt string
@@ -156,8 +157,17 @@ func ParseNovelAIRequest(path, contentType string, body []byte) (*NovelAIRequest
 		req.Model = "novelai/augment-image"
 	}
 
+	if !req.IsNativeUtility() {
+		req.Generation = defaultNovelAIGeneration(req.Model)
+	}
+	if op == NovelAIEncodeVibe && novelAIMedium(req.Model) {
+		return nil, errors.New("NovelAI Medium does not support Vibe encoding")
+	}
 	switch op {
 	case NovelAIImagesGeneration, NovelAIImagesEdit:
+		if err := req.Generation.params(fields["steps"], nil); err != nil {
+			return nil, err
+		}
 		req.Stream = novelAIJSONTrue(fields["stream"])
 		req.Samples = novelAICount(fields["n"])
 		req.Width, req.Height = novelAISize(fields)
@@ -167,7 +177,20 @@ func ParseNovelAIRequest(path, contentType string, body []byte) (*NovelAIRequest
 		params := novelAIJSONObject(fields["parameters"])
 		req.Samples = novelAICount(params["n_samples"])
 		req.Width, req.Height = novelAIJSONInt(params["width"]), novelAIJSONInt(params["height"])
-		req.ReferenceImages = novelAIReferenceCount(params, multipartRequest)
+		var action string
+		_ = json.Unmarshal(fields["action"], &action)
+		var strength json.RawMessage
+		switch action {
+		case "img2img":
+			strength = params["strength"]
+		case "infill", "inpainting":
+			strength = params["inpaintImg2ImgStrength"]
+		}
+		if err := req.Generation.params(params["steps"], strength); err != nil {
+			return nil, err
+		}
+		req.Generation.Vibes, req.Generation.Precise = novelAIReferenceCounts(params, multipartRequest)
+		req.ReferenceImages = req.Generation.Vibes + req.Generation.Precise
 		caption := novelAIJSONObject(novelAIJSONObject(params["v4_prompt"])["caption"])
 		var characters []map[string]json.RawMessage
 		_ = json.Unmarshal(caption["char_captions"], &characters)
@@ -248,7 +271,7 @@ func novelAIFields(contentType string, body []byte) (map[string]json.RawMessage,
 			return nil, false, errors.New("multipart request part must be a JSON object")
 		case "model", "size", "prompt":
 			fields[name], _ = json.Marshal(strings.TrimSpace(string(value)))
-		case "n", "stream", "width", "height":
+		case "n", "stream", "width", "height", "steps":
 			fields[name] = json.RawMessage(bytes.TrimSpace(value))
 		}
 	}
@@ -259,14 +282,16 @@ func novelAIFields(contentType string, body []byte) (map[string]json.RawMessage,
 // (reference_image / reference_image_multiple, the larger list) plus character references
 // (director_reference_images and its cached form; a multipart request sends both lists, a JSON
 // request repeats the same references in either).
-func novelAIReferenceCount(params map[string]json.RawMessage, multipartRequest bool) int {
-	vibe := max(novelAIReferenceEntries(params["reference_image"]), novelAIReferenceEntries(params["reference_image_multiple"]))
-	inline, cached := novelAIReferenceEntries(params["director_reference_images"]), novelAIReferenceEntries(params["director_reference_images_cached"])
-	character := max(inline, cached)
-	if multipartRequest {
-		character = inline + cached
+func novelAIReferenceCounts(params map[string]json.RawMessage, multipartRequest bool) (int, int) {
+	merged := func(inline, cached int) int {
+		if multipartRequest {
+			return inline + cached
+		}
+		return max(inline, cached)
 	}
-	return vibe + character
+	vibes := max(novelAIReferenceEntries(params["reference_image"]), novelAIReferenceEntries(params["reference_image_multiple"]))
+	return merged(vibes, novelAIReferenceEntries(params["reference_image_multiple_cached"])),
+		merged(novelAIReferenceEntries(params["director_reference_images"]), novelAIReferenceEntries(params["director_reference_images_cached"]))
 }
 
 // novelAIReferenceEntries counts the non-empty references in a value: a string, or an object carrying an
@@ -499,7 +524,15 @@ func (s *OpenAIGatewayService) ForwardNovelAI(ctx context.Context, c *gin.Contex
 		}
 	}
 	c.Status(resp.StatusCode)
-	firstTokenMs, copyErr := novelAICopyBody(c, responseBody, start, req.Stream)
+	var firstTokenMs *int
+	var copyErr error
+	if req.Generation != nil && req.Stream {
+		firstTokenMs, copyErr = novelAIRelayStream(c, responseBody, resp.Header.Get("Content-Type"), start, req.Generation)
+	} else if req.Generation != nil {
+		copyErr = novelAIRelayImage(c, responseBody, req.Generation)
+	} else {
+		firstTokenMs, copyErr = novelAICopyBody(c, responseBody, start, req.Stream)
+	}
 	if singleAttempt && copyErr != nil {
 		return nil, fmt.Errorf("upstream response failed: relay NovelAI native response: %w", copyErr)
 	}
@@ -512,13 +545,8 @@ func (s *OpenAIGatewayService) ForwardNovelAI(ctx context.Context, c *gin.Contex
 	if req.IsNativeUtility() {
 		result.NovelAINativeCostUSD = &nativeQuote
 		result.NovelAINativeRateMultiplier = &nativeRate
-	} else if req.Operation != NovelAISuggestTags {
-		result.ImageCount = req.Samples
-		result.ImageSize = req.BillingTier()
-		result.ReferenceImageCount = req.ReferenceImages
-		// Pixels only: an output size would be re-tiered by the stock longest-edge rule
-		// (ApplyOpenAIImageBillingResolution), overriding the NovelAI total-pixel tier.
-		result.ImagePixels = req.Width * req.Height
+	} else if req.Generation != nil {
+		req.Generation.apply(result)
 	}
 	return result, copyErr
 }

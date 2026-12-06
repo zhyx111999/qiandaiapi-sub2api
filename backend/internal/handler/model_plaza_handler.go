@@ -90,8 +90,9 @@ type modelPlazaImageTier struct {
 
 // modelPlazaImage 生图模型：档位按升序；参考图单价（USD，未乘倍率）免费时省略。
 type modelPlazaImage struct {
-	Tiers               []modelPlazaImageTier `json:"tiers"`
-	ReferenceImagePrice *float64              `json:"reference_image_price,omitempty"`
+	NovelAI             *service.NovelAIPlazaCard `json:"novelai,omitempty"`
+	Tiers               []modelPlazaImageTier     `json:"tiers"`
+	ReferenceImagePrice *float64                  `json:"reference_image_price,omitempty"`
 }
 
 // modelPlazaGroup 广场分组条目（白名单字段）。
@@ -300,7 +301,7 @@ func toModelPlazaImage(p *service.PlazaImage) *modelPlazaImage {
 			Label: tier.Label, Width: tier.Width, Height: tier.Height, MinPixels: tier.MinPixels, MaxPixels: tier.MaxPixels,
 		})
 	}
-	return &modelPlazaImage{Tiers: tiers, ReferenceImagePrice: p.ReferenceImagePrice}
+	return &modelPlazaImage{Tiers: tiers, ReferenceImagePrice: p.ReferenceImagePrice, NovelAI: p.NovelAI}
 }
 
 // toModelPlazaOfficialPricing 转换官方参考价；nil 透传（前端显示 "-"）。

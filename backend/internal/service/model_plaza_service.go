@@ -162,7 +162,11 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 		ch.normalizeBillingModelSource()
 		supported := ch.SupportedModels()
-		fillGlobalPricingFallback(s.pricingService, supported)
+		for i := range supported {
+			if supported[i].Platform != PlatformNovelAI {
+				fillGlobalPricingFallback(s.pricingService, supported[i:i+1])
+			}
+		}
 
 		for _, gid := range ch.GroupIDs {
 			pg, ok := byGroup[gid]
@@ -242,7 +246,9 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		})
 		for j := range pg.Models {
 			m := &pg.Models[j]
-			s.fillDisplayPricing(ctx, m, g)
+			if m.Platform != PlatformNovelAI {
+				s.fillDisplayPricing(ctx, m, g)
+			}
 			m.Image = s.plazaImage(m, g)
 			m.OfficialPricing = s.lookupOfficialPricing(ctx, m.Name, officialMemo)
 		}
