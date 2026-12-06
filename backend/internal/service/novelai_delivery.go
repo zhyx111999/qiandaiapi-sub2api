@@ -63,19 +63,22 @@ func novelAIZipAreas(r io.ReaderAt, size int64) []int64 {
 		if f.FileInfo().IsDir() || !strings.HasSuffix(strings.ToLower(f.Name), ".png") {
 			continue
 		}
-		if f.UncompressedSize64 > novelAIImageLimit || expanded+f.UncompressedSize64 > novelAIWireLimit {
-			return nil
+		if f.UncompressedSize64 > novelAIImageLimit {
+			continue
+		}
+		if expanded+f.UncompressedSize64 > novelAIWireLimit {
+			break
 		}
 		expanded += f.UncompressedSize64
 		part, err := f.Open()
 		if err != nil {
-			return nil
+			continue
 		}
 		area := novelAIPNGArea(part)
 		_, crcErr := io.Copy(io.Discard, part)
 		part.Close()
 		if area == 0 || crcErr != nil {
-			return nil
+			continue
 		}
 		areas = append(areas, area)
 	}

@@ -66,6 +66,10 @@ func TestNovelAIDeliveryFormats(t *testing.T) {
 		_, err = entry.Write(picture)
 		require.NoError(t, err)
 	}
+	broken, err := writer.Create("incomplete.png")
+	require.NoError(t, err)
+	_, err = broken.Write(picture[:24])
+	require.NoError(t, err)
 	require.NoError(t, writer.Close())
 	require.Equal(t, []int64{96 * 64, 96 * 64}, novelAIZipAreas(bytes.NewReader(archive.Bytes()), int64(archive.Len())))
 	require.Empty(t, novelAIZipAreas(bytes.NewReader(archive.Bytes()), int64(archive.Len()-20)))
