@@ -8,10 +8,10 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"io"
 	"mime"
 	"os"
-	"path"
 	"strings"
 	"time"
 
@@ -20,7 +20,7 @@ import (
 	"github.com/ugorji/go/codec"
 )
 
-// The pool accepts at most 3 MP per generated image and 128 MiB per batch.
+// The pool accepts at most 3 MP per PNG and 128 MiB per batch.
 const (
 	novelAIWireLimit      = 128 << 20
 	novelAIImageLimit     = 24 << 20
@@ -28,20 +28,28 @@ const (
 	novelAIDeliveryPixels = 4 << 20
 )
 
-func novelAIBase64Area(s string) int64 {
-	format := ""
-	if strings.HasPrefix(s, "data:") {
-		header, data, ok := strings.Cut(s, ",")
-		if !ok || (header != "data:image/png;base64" && header != "data:image/webp;base64") {
-			return 0
-		}
-		format = strings.TrimSuffix(strings.TrimPrefix(header, "data:image/"), ";base64")
-		s = data
+func novelAIPNGArea(r io.Reader) int64 {
+	b := bufio.NewReader(r)
+	header, err := b.Peek(24)
+	if err != nil || !bytes.Equal(header[:8], []byte("\x89PNG\r\n\x1a\n")) {
+		return 0
 	}
+	w, h := int64(binary.BigEndian.Uint32(header[16:20])), int64(binary.BigEndian.Uint32(header[20:24]))
+	if w < 1 || h < 1 || w > novelAIDeliveryPixels/h {
+		return 0
+	}
+	if _, err := png.Decode(b); err != nil {
+		return 0
+	}
+	return w * h
+}
+
+func novelAIBase64Area(s string) int64 {
+	s = strings.TrimPrefix(s, "data:image/png;base64,")
 	if len(s) > base64.StdEncoding.EncodedLen(novelAIImageLimit) {
 		return 0
 	}
-	return novelAIImageArea(base64.NewDecoder(base64.StdEncoding, strings.NewReader(s)), format)
+	return novelAIPNGArea(base64.NewDecoder(base64.StdEncoding, strings.NewReader(s)))
 }
 
 func novelAIZipAreas(r io.ReaderAt, size int64) []int64 {
@@ -52,8 +60,7 @@ func novelAIZipAreas(r io.ReaderAt, size int64) []int64 {
 	var areas []int64
 	var expanded uint64
 	for _, f := range z.File {
-		ext := strings.ToLower(path.Ext(f.Name))
-		if f.FileInfo().IsDir() || (ext != ".png" && ext != ".webp") {
+		if f.FileInfo().IsDir() || !strings.HasSuffix(strings.ToLower(f.Name), ".png") {
 			continue
 		}
 		if f.UncompressedSize64 > novelAIImageLimit {
@@ -67,7 +74,7 @@ func novelAIZipAreas(r io.ReaderAt, size int64) []int64 {
 		if err != nil {
 			continue
 		}
-		area := novelAIImageArea(part, ext[1:])
+		area := novelAIPNGArea(part)
 		_, crcErr := io.Copy(io.Discard, part)
 		part.Close()
 		if area == 0 || crcErr != nil {
@@ -202,7 +209,7 @@ func (d *novelAIStreamDelivery) msgpack(frame []byte) {
 	var handle codec.MsgpackHandle
 	handle.MaxInitLen = 1024
 	if err := codec.NewDecoderBytes(frame, &handle).Decode(&data); err == nil && data.Type == "final" {
-		d.add(data.Index, novelAIImageArea(bytes.NewReader(data.Image), ""))
+		d.add(data.Index, novelAIPNGArea(bytes.NewReader(data.Image)))
 	}
 }
 
