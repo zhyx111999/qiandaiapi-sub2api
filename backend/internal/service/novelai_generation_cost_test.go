@@ -5,11 +5,13 @@ package service
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -53,28 +55,63 @@ func TestNovelAIGenerationPrice(t *testing.T) {
 }
 
 func TestNovelAIDeliveryFormats(t *testing.T) {
+	const area = 1536 * 1024
 	var raw bytes.Buffer
-	require.NoError(t, png.Encode(&raw, image.NewGray(image.Rect(0, 0, 96, 64))))
-	picture := raw.Bytes()
+	require.NoError(t, png.Encode(&raw, image.NewGray(image.Rect(0, 0, 1536, 1024))))
+	// Single-color 1536×1024 lossless WebP.
+	webp, err := base64.StdEncoding.DecodeString("UklGRmYAAABXRUJQVlA4TFoAAAAv/8X/AAdQpHp0q/8BgUCyP/oCRfQ/4z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//83wE=")
+	require.NoError(t, err)
+	for format, picture := range map[string][]byte{"png": raw.Bytes(), "webp": webp} {
+		t.Run(format, func(t *testing.T) { checkNovelAIDelivery(t, format, picture, area) })
+	}
+	require.Zero(t, novelAIImageArea(bytes.NewReader(webp), "png"))
+	require.Zero(t, novelAIImageArea(bytes.NewReader(raw.Bytes()), "webp"))
+}
+
+func checkNovelAIDelivery(t *testing.T, format string, picture []byte, area int64) {
+	t.Helper()
 	encoded := base64.StdEncoding.EncodeToString(picture)
+	require.Equal(t, area, novelAIBase64Area("data:image/"+format+";base64,"+encoded))
 	require.Zero(t, novelAIBase64Area(base64.StdEncoding.EncodeToString(picture[:len(picture)-12])))
 	var archive bytes.Buffer
 	writer := zip.NewWriter(&archive)
-	for _, name := range []string{"image_0.png", "image_1.png"} {
+	for _, name := range []string{"image_0." + format, "image_1." + format} {
 		entry, err := writer.Create(name)
 		require.NoError(t, err)
 		_, err = entry.Write(picture)
 		require.NoError(t, err)
 	}
-	broken, err := writer.Create("incomplete.png")
+	broken, err := writer.Create("incomplete." + format)
 	require.NoError(t, err)
 	_, err = broken.Write(picture[:24])
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())
-	require.Equal(t, []int64{96 * 64, 96 * 64}, novelAIZipAreas(bytes.NewReader(archive.Bytes()), int64(archive.Len())))
+	const endpoint = "/ai/generate-image"
+	// Max Enhance declares the input dimensions. Billing uses the two decoded outputs.
+	requestBody := []byte(`{"model":"nai-diffusion-5-full-medium","action":"img2img","parameters":{"width":768,"height":512,"n_samples":2,"strength":0.5,"upscaled_enhance":true,"image_format":"` + format + `"}}`)
+	req, err := ParseNovelAIRequest(endpoint, "application/json", requestBody)
+	require.NoError(t, err)
+	c, rec := novelAITestContext(http.MethodPost, endpoint)
+	svc := &OpenAIGatewayService{httpUpstream: novelAITestUpstream{do: func(r *http.Request) (*http.Response, error) {
+		forwarded, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.JSONEq(t, string(requestBody), string(forwarded))
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"binary/octet-stream"}}, Body: io.NopCloser(bytes.NewReader(archive.Bytes()))}, nil
+	}}}
+	result, err := svc.ForwardNovelAI(context.Background(), c, novelAITestAccount(), req)
+	require.NoError(t, err)
+	require.Equal(t, 2, result.ImageCount)
+	require.Equal(t, archive.Bytes(), rec.Body.Bytes())
+	require.Equal(t, []int64{area, area}, result.NovelAIGeneration.Pixels)
+	for rate, want := range map[float64]float64{1: .22, 1.5: .33} {
+		cost, err := svc.calculateOpenAIRecordUsageCost(context.Background(), result, nil, nil,
+			1, 1, 1, rate, UsageTokens{}, "", nil, false, time.Time{})
+		require.NoError(t, err)
+		require.InDelta(t, want, cost.ActualCost, 1e-12)
+	}
 	require.Empty(t, novelAIZipAreas(bytes.NewReader(archive.Bytes()), int64(archive.Len()-20)))
 	for _, body := range []string{`{"data":[{"b64_json":"` + encoded + `"}]}`, `{"images":[{"image":"` + encoded + `","index":0}]}`} {
-		require.Equal(t, []int64{96 * 64}, novelAIJSONAreas(strings.NewReader(body)))
+		require.Equal(t, []int64{area}, novelAIJSONAreas(strings.NewReader(body)))
 	}
 	for _, media := range []string{"text/event-stream", "application/msgpack"} {
 		var wire bytes.Buffer
@@ -91,11 +128,13 @@ func TestNovelAIDeliveryFormats(t *testing.T) {
 				wire.Write(data)
 			}
 		}
-		g := defaultNovelAIGeneration("nai-diffusion-5-full")
+		g := defaultNovelAIGeneration("nai-diffusion-5-full-medium")
+		g.Strength = .5
 		c, rec := novelAITestContext(http.MethodPost, "/ai/generate-image-stream")
 		_, err := novelAIRelayStream(c, bytes.NewReader(wire.Bytes()), media, time.Now(), g)
 		require.NoError(t, err)
 		require.Equal(t, wire.Bytes(), rec.Body.Bytes())
-		require.Equal(t, []int64{96 * 64}, g.Pixels)
+		require.Equal(t, []int64{area}, g.Pixels)
+		require.InDelta(t, .11, g.cost(1).ActualCost, 1e-12)
 	}
 }
