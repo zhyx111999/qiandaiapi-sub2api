@@ -1,3 +1,5 @@
+import qiandai from './qiandai.json'
+
 /**
  * Site theme palettes. Every chromatic and neutral scale is copied verbatim from
  * Tailwind CSS v4 (tailwindcss@4.3.3 theme.css); `sakura` is our own scale built
@@ -19,9 +21,10 @@ export type ChromaticPaletteName = (typeof CHROMATIC_PALETTE_NAMES)[number]
 export const NEUTRAL_PALETTE_NAMES = ['slate', 'gray', 'zinc', 'neutral', 'stone'] as const
 export type NeutralPaletteName = (typeof NEUTRAL_PALETTE_NAMES)[number]
 
-export type PaletteName = ChromaticPaletteName | NeutralPaletteName
+type OklchPaletteName = ChromaticPaletteName | NeutralPaletteName
+export type PaletteName = OklchPaletteName | keyof typeof qiandai
 
-export const PALETTES: Readonly<Record<PaletteName, PaletteScale>> = {
+export const PALETTES: Readonly<Record<OklchPaletteName, PaletteScale>> = {
   red: ['oklch(97.1% 0.013 17.38)', 'oklch(93.6% 0.032 17.717)', 'oklch(88.5% 0.062 18.334)', 'oklch(80.8% 0.114 19.571)', 'oklch(70.4% 0.191 22.216)', 'oklch(63.7% 0.237 25.331)', 'oklch(57.7% 0.245 27.325)', 'oklch(50.5% 0.213 27.518)', 'oklch(44.4% 0.177 26.899)', 'oklch(39.6% 0.141 25.723)', 'oklch(25.8% 0.092 26.042)'],
   orange: ['oklch(98% 0.016 73.684)', 'oklch(95.4% 0.038 75.164)', 'oklch(90.1% 0.076 70.697)', 'oklch(83.7% 0.128 66.29)', 'oklch(75% 0.183 55.934)', 'oklch(70.5% 0.213 47.604)', 'oklch(64.6% 0.222 41.116)', 'oklch(55.3% 0.195 38.402)', 'oklch(47% 0.157 37.304)', 'oklch(40.8% 0.123 38.172)', 'oklch(26.6% 0.079 36.259)'],
   amber: ['oklch(98.7% 0.022 95.277)', 'oklch(96.2% 0.059 95.617)', 'oklch(92.4% 0.12 95.746)', 'oklch(87.9% 0.169 91.605)', 'oklch(82.8% 0.189 84.429)', 'oklch(76.9% 0.188 70.08)', 'oklch(66.6% 0.179 58.318)', 'oklch(55.5% 0.163 48.998)', 'oklch(47.3% 0.137 46.201)', 'oklch(41.4% 0.112 45.904)', 'oklch(27.9% 0.077 45.635)'],
@@ -49,7 +52,7 @@ export const PALETTES: Readonly<Record<PaletteName, PaletteScale>> = {
 }
 
 /** The CSS color of one shade, e.g. paletteColor('blue', 500). */
-export function paletteColor(name: PaletteName, shade: PaletteShade): string {
+export function paletteColor(name: OklchPaletteName, shade: PaletteShade): string {
   return PALETTES[name][PALETTE_SHADES.indexOf(shade)]
 }
 
@@ -84,11 +87,20 @@ export function oklchToRgb(color: string): [number, number, number] {
   return linear.map((channel) => Math.round(toGamma(channel) * 255)) as [number, number, number]
 }
 
+// Keep the original sRGB values shared with Tailwind, including the dark canvas background.
+function paletteRgb(name: PaletteName, shade: PaletteShade): number[] {
+  if (name === 'botanical' || name === 'ivory' || name === 'night') {
+    const hex = qiandai[name][shade]
+    return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  }
+  return oklchToRgb(paletteColor(name, shade))
+}
+
 /** "r g b", the format of the legacy --c-primary-* variables in style.css. */
 export function paletteRgbChannels(name: PaletteName, shade: PaletteShade): string {
-  return oklchToRgb(paletteColor(name, shade)).join(' ')
+  return paletteRgb(name, shade).join(' ')
 }
 
 export function paletteHex(name: PaletteName, shade: PaletteShade): string {
-  return `#${oklchToRgb(paletteColor(name, shade)).map((v) => v.toString(16).padStart(2, '0')).join('')}`
+  return `#${paletteRgb(name, shade).map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }

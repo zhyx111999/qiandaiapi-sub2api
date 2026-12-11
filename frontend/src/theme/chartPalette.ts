@@ -24,6 +24,7 @@ const CHART_PALETTE: Record<ChromaticPaletteName, readonly [string, string]> = {
 }
 
 export function chartPaletteHex(name: PaletteName, dark: boolean): string {
+  if (name === 'botanical') return paletteHex(name, dark ? 400 : 500)
   const pair = CHART_PALETTE[name as ChromaticPaletteName]
   return pair ? pair[dark ? 1 : 0] : paletteHex(name, dark ? 400 : 700)
 }

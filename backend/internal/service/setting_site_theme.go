@@ -23,10 +23,11 @@ const (
 
 var (
 	siteThemePrimaryOptions = []string{
+		"botanical",
 		"black", "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan",
 		"sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose", "sakura",
 	}
-	siteThemeNeutralOptions = []string{"slate", "gray", "zinc", "neutral", "stone"}
+	siteThemeNeutralOptions = []string{"ivory", "slate", "gray", "zinc", "neutral", "stone"}
 	siteThemeRadiusOptions  = []float64{0, 0.125, 0.25, 0.375, 0.5}
 	siteThemeFontOptions    = []string{"system", "public-sans", "inter", "noto-sans-sc"}
 	siteThemeModeOptions    = []string{"system", "light", "dark"}
@@ -44,7 +45,7 @@ type SiteThemeSettings struct {
 // DefaultSiteThemeSettings matches the look the site shipped with before the
 // theme became configurable.
 func DefaultSiteThemeSettings() SiteThemeSettings {
-	return SiteThemeSettings{Primary: "teal", Neutral: "slate", Radius: 0.375, Font: "system", DefaultMode: "system"}
+	return SiteThemeSettings{Primary: "botanical", Neutral: "ivory", Radius: 0.375, Font: "system", DefaultMode: "light"}
 }
 
 // SiteThemePatch carries the fields of one update; nil leaves a field unchanged.

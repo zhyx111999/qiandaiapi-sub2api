@@ -5,12 +5,11 @@ import {
   PALETTE_SHADES,
   paletteHex,
   paletteRgbChannels,
-  type NeutralPaletteName,
   type PaletteName,
 } from '@/theme/palettes'
 
-export const THEME_PRIMARY_OPTIONS = ['black', ...CHROMATIC_PALETTE_NAMES] as const
-export const THEME_NEUTRAL_OPTIONS = NEUTRAL_PALETTE_NAMES
+export const THEME_PRIMARY_OPTIONS = ['botanical', 'black', ...CHROMATIC_PALETTE_NAMES] as const
+export const THEME_NEUTRAL_OPTIONS = ['ivory', ...NEUTRAL_PALETTE_NAMES] as const
 export const THEME_RADIUS_OPTIONS = [0, 0.125, 0.25, 0.375, 0.5] as const
 export const THEME_FONT_OPTIONS = ['system', 'public-sans', 'inter', 'noto-sans-sc'] as const
 export const THEME_MODE_OPTIONS = ['system', 'light', 'dark'] as const
@@ -23,18 +22,18 @@ export type ThemeMode = (typeof THEME_MODE_OPTIONS)[number]
 /** Same field names as the public settings and /admin/settings/theme responses. */
 export interface SiteThemeSettings {
   theme_primary: ThemePrimary
-  theme_neutral: NeutralPaletteName
+  theme_neutral: (typeof THEME_NEUTRAL_OPTIONS)[number]
   theme_radius: ThemeRadius
   theme_font: ThemeFont
   theme_default_mode: ThemeMode
 }
 
 export const DEFAULT_SITE_THEME: Readonly<SiteThemeSettings> = Object.freeze({
-  theme_primary: 'teal',
-  theme_neutral: 'slate',
+  theme_primary: 'botanical',
+  theme_neutral: 'ivory',
   theme_radius: 0.375,
   theme_font: 'system',
-  theme_default_mode: 'system'
+  theme_default_mode: 'light'
 })
 
 // Same fallbacks as tailwind.config.js, ending in PingFang SC / Microsoft YaHei / sans-serif.
@@ -84,23 +83,26 @@ function scale(prefix: string, palette: PaletteName): Vars {
 export function buildSiteThemeCss(input: unknown): string {
   const theme = normalizeSiteTheme(input)
   const primary = theme.theme_primary === 'black' ? theme.theme_neutral : theme.theme_primary
-  const neutral = theme.theme_neutral
+  // Qiandai keeps warm gray text in both modes, but dark-* panels match the night cover.
+  const night = theme.theme_neutral === 'ivory' ? 'night' : theme.theme_neutral
   const common: Vars = {
-    ...scale('--c-primary', primary), ...scale('--c-neutral', neutral),
+    ...scale('--c-primary', primary), ...scale('--c-neutral', theme.theme_neutral),
+    ...scale('--c-dark', night),
     '--ui-radius': `${theme.theme_radius}rem`,
     '--font-sans': THEME_FONT_STACKS[theme.theme_font] ?? SYSTEM_FONT_STACK,
-    ...Object.fromEntries(PALETTE_SHADES.map(shade => [`--ui-color-neutral-${shade}`, paletteHex(neutral, shade)])),
   }
   const rules = [false, true].map(dark => {
+    const neutral = dark ? night : theme.theme_neutral
     const accent = paletteHex(primary, dark ? 400 : 700)
     return rule(dark ? 'html:root.dark' : 'html:root:not(.dark)', {
       ...common,
+      ...Object.fromEntries(PALETTE_SHADES.map(shade => [`--ui-color-neutral-${shade}`, paletteHex(neutral, shade)])),
       '--ui-primary': accent,
       '--signal-text': paletteHex(neutral, dark ? 100 : 900),
       '--signal-muted': paletteHex(neutral, dark ? 400 : 600),
       '--signal-line': paletteHex(neutral, dark ? 700 : 200),
       '--signal-bg': paletteHex(neutral, dark ? 950 : 50),
-      '--signal-surface': dark ? paletteHex(neutral, 900) : '#ffffff',
+      '--signal-surface': dark ? paletteHex(neutral, 900) : neutral === 'ivory' ? '#fbf8f2' : '#ffffff',
       '--signal-accent': accent,
       '--signal-command': paletteHex(primary, 700),
       '--signal-command-hover': paletteHex(primary, 800),
@@ -126,6 +128,8 @@ function writeTheme(theme: SiteThemeSettings): void {
     document.head.appendChild(style)
   }
   renderedTheme.value = theme
+  document.documentElement.dataset.themePrimary = theme.theme_primary
+  document.documentElement.dataset.themeNeutral = theme.theme_neutral
   style.textContent = buildSiteThemeCss(theme)
 }
 
@@ -276,6 +280,7 @@ export function useSiteColorMode() {
 
 // A preset is a visitor override; the administrator's settings remain independent.
 export const THEME_PRESETS = [
+  { id: 'qiandai', primary: 'botanical', neutral: 'ivory', zh: '千代', en: 'Qiandai' },
   { id: 'orange', primary: 'orange', neutral: 'stone', zh: '暖橙', en: 'Warm orange' },
   { id: 'teal', primary: 'teal', neutral: 'slate', zh: '青绿', en: 'Teal' },
   { id: 'blue', primary: 'blue', neutral: 'slate', zh: '海蓝', en: 'Ocean blue' },

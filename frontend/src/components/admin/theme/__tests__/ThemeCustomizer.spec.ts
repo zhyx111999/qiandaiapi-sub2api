@@ -45,7 +45,7 @@ describe('ThemeCustomizer', () => {
   it('renders every option row with the stored values and labels present in both locales', async () => {
     const wrapper = await render()
     expect(wrapper.get('[data-testid="site-theme-row-theme_primary"] [data-value="sakura"]').text()).toBe('admin.settings.siteTheme.colors.sakura')
-    const counts = { theme_primary: 19, theme_neutral: 5, theme_font: 4, theme_radius: 5, theme_default_mode: 3 }
+    const counts = { theme_primary: 20, theme_neutral: 6, theme_font: 4, theme_radius: 5, theme_default_mode: 3 }
     const labelKeys = new Set<string>()
     for (const [field, count] of Object.entries(counts)) {
       const row = wrapper.get(`[data-testid="site-theme-row-${field}"]`)
@@ -84,11 +84,11 @@ describe('ThemeCustomizer', () => {
     const wrapper = await render()
     await wrapper.get('[data-testid="site-theme-reset"]').trigger('click')
     expect(updateTheme).not.toHaveBeenCalled()
-    expect(wrapper.get('[data-value="teal"]').attributes('aria-checked')).toBe('true')
-    expect(css()).toContain(`--ui-color-neutral-500:${paletteHex('slate', 500)};`)
+    expect(wrapper.get('[data-value="botanical"]').attributes('aria-checked')).toBe('true')
+    expect(css()).toContain(`--ui-color-neutral-500:${paletteHex('ivory', 500)};`)
     await wrapper.get('[data-testid="site-theme-save"]').trigger('click')
     await flushPromises()
-    expect(updateTheme).toHaveBeenCalledWith({ ...DEFAULT_SITE_THEME })
+    expect(updateTheme).toHaveBeenCalledWith({ theme_primary: 'botanical', theme_neutral: 'ivory', theme_font: 'system', theme_radius: 0.375 })
   })
 
   it('cannot save after a failed load', async () => {

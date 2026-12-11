@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CHROMATIC_PALETTE_NAMES, NEUTRAL_PALETTE_NAMES, PALETTES, PALETTE_SHADES, oklchToRgb, paletteHex, paletteRgbChannels } from '../palettes'
 
 describe('site theme palettes', () => {
-  it('has every allowlisted palette with 11 shades that get darker', () => {
+  it('has every OKLCH palette with 11 shades that get darker', () => {
     const names = [...CHROMATIC_PALETTE_NAMES, ...NEUTRAL_PALETTE_NAMES]
     expect(Object.keys(PALETTES).sort()).toEqual([...names].sort())
     for (const name of names) {
@@ -44,7 +44,11 @@ describe('preset contrast', () => {
     const values = [luminance(a), luminance(b)].sort((a, b) => b - a)
     return (values[0] + 0.05) / (values[1] + 0.05)
   }
-  it.each(['orange', 'teal', 'blue', 'violet', 'neutral'] as const)('%s primary action and dark accent remain readable', palette => {
+  it.each(['botanical', 'ivory', 'night'] as const)('%s has 11 ordered sRGB shades', palette => {
+    const shades = PALETTE_SHADES.map(shade => luminance(paletteHex(palette, shade)))
+    shades.slice(1).forEach((value, i) => expect(value).toBeLessThan(shades[i]))
+  })
+  it.each(['botanical', 'orange', 'teal', 'blue', 'violet', 'neutral'] as const)('%s primary action and dark accent remain readable', palette => {
     expect(contrast(paletteHex(palette, 700), '#ffffff')).toBeGreaterThanOrEqual(4.5)
     expect(contrast(paletteHex(palette, 400), paletteHex('slate', 900))).toBeGreaterThanOrEqual(4.5)
   })

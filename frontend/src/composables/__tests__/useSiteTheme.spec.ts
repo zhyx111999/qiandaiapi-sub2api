@@ -53,8 +53,38 @@ describe('useSiteTheme', () => {
     document.getElementById(SITE_THEME_STYLE_ID)?.remove()
   })
 
-  it('defaults to teal and supplies surfaces, controls and chart colors in both modes', () => {
-    expect(DEFAULT_SITE_THEME.theme_primary).toBe('teal')
+  it('matches the Qiandai cover before any visitor preference, even on a dark OS', () => {
+    prefersDark(true)
+    applySiteTheme({}, { colorMode: true })
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.dataset.themePrimary).toBe('botanical')
+    expect(document.documentElement.dataset.themeNeutral).toBe('ivory')
+    const light = block(css(), 'html:root:not(.dark){')
+    expect(light).toContain('--c-primary-500:59 146 113;')
+    expect(light).toContain('--c-neutral-50:246 242 234;')
+    expect(light).toContain('--signal-text:#1f1d1a;')
+    expect(light).toContain('--signal-surface:#fbf8f2;')
+    const dark = block(css(), 'html:root.dark{')
+    expect(dark).toContain('--c-dark-950:2 6 23;')
+    expect(dark).toContain('--signal-bg:#020617;')
+    expect(dark).toContain('--signal-surface:#0f172a;')
+    expect(localStorage.getItem('theme')).toBeNull()
+  })
+
+  it('restores the glass palette after an explicit teal choice or a preview', () => {
+    setThemePreset('teal')
+    expect(document.documentElement.dataset.themeNeutral).toBe('slate')
+    expect(css()).toContain(`--c-primary-500:${paletteRgbChannels('teal', 500)};`)
+    previewSiteTheme(DEFAULT_SITE_THEME)
+    expect(document.documentElement.dataset.themeNeutral).toBe('ivory')
+    restoreSiteTheme()
+    expect(document.documentElement.dataset.themePrimary).toBe('teal')
+    setThemePreset(null)
+    expect(document.documentElement.dataset.themeNeutral).toBe('ivory')
+    expect(document.documentElement.dataset.themePrimary).toBe('botanical')
+  })
+
+  it('supplies surfaces, controls and chart colors for every preset in both modes', () => {
     for (const preset of THEME_PRESETS) {
       const out = buildSiteThemeCss(presetTheme(preset.id, { ...DEFAULT_SITE_THEME }))
       const primary = preset.primary === 'black' ? preset.neutral : preset.primary
@@ -62,7 +92,8 @@ describe('useSiteTheme', () => {
         const rule = block(out, dark ? 'html:root.dark{' : 'html:root:not(.dark){')
         expect(rule).toContain(`--chart-primary:${paletteHex(primary, dark ? 400 : 700)};`)
         expect(rule).toContain(`--c-primary-600:${paletteRgbChannels(primary, 600)};`)
-        expect(rule).toContain(`--signal-bg:${paletteHex(preset.neutral, dark ? 950 : 50)};`)
+        const surface = dark && preset.neutral === 'ivory' ? 'night' : preset.neutral
+        expect(rule).toContain(`--signal-bg:${paletteHex(surface, dark ? 950 : 50)};`)
         expect(rule).toContain('--signal-command-text:#ffffff;')
       }
       expectNoFontDownload(out)

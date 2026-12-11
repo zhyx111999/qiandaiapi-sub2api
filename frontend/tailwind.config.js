@@ -1,20 +1,8 @@
 import defaultColors from 'tailwindcss/colors'
 import plugin from 'tailwindcss/plugin'
+import qiandai from './src/theme/qiandai.json'
 
-/** Warm neutrals: the ivory gray. */
-const warmGray = {
-  50: '#f6f2ea',
-  100: '#f0ede5',
-  200: '#e3dfd4',
-  300: '#cbc5b8',
-  400: '#a49e91',
-  500: '#7b756a',
-  600: '#605b52',
-  700: '#49443d',
-  800: '#35312c',
-  900: '#1f1d1a',
-  950: '#171613'
-}
+const warmGray = qiandai.ivory
 
 /*
  * The other Tailwind grays the original pages use (platform and group badges, a few chips and
@@ -45,25 +33,13 @@ export default {
         // Ivory card surface: every original bg-white panel, table, dialog and input follows the cover.
         white: '#fbf8f2',
         // Botanical green, shared by the existing controls and the ivory landing page.
-        primary: themedScale('primary', {
-          50: '#f1f8f3',
-          100: '#e1f0e7',
-          200: '#c1e0cf',
-          300: '#94c9ae',
-          400: '#65b394',
-          500: '#3b9271',
-          600: '#2f785b',
-          700: '#295f4a',
-          800: '#254c3d',
-          900: '#213f34',
-          950: '#11261e'
-        }),
+        primary: themedScale('primary', qiandai.botanical),
         // Warm defaults remain available before the native site theme is applied.
         gray: themedScale('neutral', warmGray),
         accent: themedScale('neutral', defaultColors.slate),
         ...Object.fromEntries(THEMED_GRAYS.map((name) => [name, themedGray(name)])),
         // 深色模式背景
-        dark: themedScale('neutral', defaultColors.slate)
+        dark: themedScale('dark', qiandai.night)
       },
       fontFamily: {
         sans: [

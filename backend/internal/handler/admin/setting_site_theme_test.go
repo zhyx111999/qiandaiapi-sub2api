@@ -74,7 +74,7 @@ func TestUpdateSiteThemePartialWriteKeepsOtherFields(t *testing.T) {
 	rec := doSiteThemeRequest(t, h, http.MethodPut, `{"theme_primary":"sakura","theme_radius":0,"theme_font":null}`, 1)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.Equal(t, map[string]string{service.SettingKeyThemePrimary: "sakura", service.SettingKeyThemeRadius: "0"}, repo.lastUpdates)
-	require.Equal(t, service.SiteThemeSettings{Primary: "sakura", Neutral: "zinc", Radius: 0, Font: "inter", DefaultMode: "system"}, decodeSiteTheme(t, rec))
+	require.Equal(t, service.SiteThemeSettings{Primary: "sakura", Neutral: "zinc", Radius: 0, Font: "inter", DefaultMode: "light"}, decodeSiteTheme(t, rec))
 }
 
 func TestUpdateSiteThemeRejectsInvalidValues(t *testing.T) {
@@ -113,5 +113,5 @@ func TestGetSiteThemeDefaultsAndStoredValues(t *testing.T) {
 		service.SettingKeyThemeNeutral:     "unknown",
 	})
 	rec = doSiteThemeRequest(t, h, http.MethodGet, "", 1)
-	require.Equal(t, service.SiteThemeSettings{Primary: "violet", Neutral: "slate", Radius: 0.125, Font: "noto-sans-sc", DefaultMode: "light"}, decodeSiteTheme(t, rec))
+	require.Equal(t, service.SiteThemeSettings{Primary: "violet", Neutral: "ivory", Radius: 0.125, Font: "noto-sans-sc", DefaultMode: "light"}, decodeSiteTheme(t, rec))
 }

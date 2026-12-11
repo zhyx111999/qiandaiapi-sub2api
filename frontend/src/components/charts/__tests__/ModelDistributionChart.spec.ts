@@ -191,9 +191,12 @@ describe('ModelDistributionChart', () => {
       'Others',
     ])
     expect(chartData.datasets[0].data).toEqual([12, 8, 0, 10])
-    expect(chartData.datasets[0].backgroundColor[0]).toBe('#14b8a6')
+    expect(chartData.datasets[0].backgroundColor[0]).toBe('#3b9271')
     expect(chartData.datasets[0].backgroundColor[3]).toBe('#94a3b8')
     expect(chartData.datasets[0].backgroundColor[3]).not.toBe(chartData.datasets[0].backgroundColor[0])
+    setThemePreset('teal')
+    await nextTick()
+    expect(JSON.parse(wrapper.find('.chart-data').text()).datasets[0].backgroundColor[0]).toBe('#14b8a6')
     setThemePreset('orange')
     await nextTick()
     const updated = JSON.parse(wrapper.find('.chart-data').text())
