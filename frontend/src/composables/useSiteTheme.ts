@@ -93,11 +93,14 @@ export function buildSiteThemeCss(input: unknown): string {
   }
   const rules = [false, true].map(dark => {
     const neutral = dark ? night : theme.theme_neutral
+    // The table is ivory even with a cool preset. Those palettes' 50s are lighter than its paper.
+    const rowHover = dark ? 800 : neutral === 'ivory' ? 50 : 100
     const accent = paletteHex(primary, dark ? 400 : 700)
     return rule(dark ? 'html:root.dark' : 'html:root:not(.dark)', {
       ...common,
       ...Object.fromEntries(PALETTE_SHADES.map(shade => [`--ui-color-neutral-${shade}`, paletteHex(neutral, shade)])),
       '--ui-primary': accent,
+      '--table-row-hover': paletteHex(neutral, rowHover),
       '--signal-text': paletteHex(neutral, dark ? 100 : 900),
       '--signal-muted': paletteHex(neutral, dark ? 400 : 600),
       '--signal-line': paletteHex(neutral, dark ? 700 : 200),

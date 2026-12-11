@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SITE_THEME,
+  THEME_NEUTRAL_OPTIONS,
   SITE_THEME_STYLE_ID,
   applySiteTheme,
   buildSiteThemeCss,
@@ -69,6 +70,18 @@ describe('useSiteTheme', () => {
     expect(dark).toContain('--signal-bg:#020617;')
     expect(dark).toContain('--signal-surface:#0f172a;')
     expect(localStorage.getItem('theme')).toBeNull()
+  })
+
+  it.each(THEME_NEUTRAL_OPTIONS)('keeps %s row hover darker than ivory paper in light mode', theme_neutral => {
+    const out = buildSiteThemeCss({ ...DEFAULT_SITE_THEME, theme_neutral })
+    const light = block(out, 'html:root:not(.dark){')
+    const hover = paletteHex(theme_neutral, theme_neutral === 'ivory' ? 50 : 100)
+    expect(light).toContain(`--table-row-hover:${hover};`)
+    const brightness = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) =>
+      sum + weight * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16), 0)
+    expect(brightness(hover)).toBeLessThan(brightness('#fbf8f2'))
+    const dark = block(out, 'html:root.dark{')
+    expect(dark).toContain(`--table-row-hover:${paletteHex(theme_neutral === 'ivory' ? 'night' : theme_neutral, 800)};`)
   })
 
   it('restores the glass palette after an explicit teal choice or a preview', () => {

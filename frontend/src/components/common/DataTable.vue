@@ -241,7 +241,6 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="hover:bg-gray-50 dark:hover:bg-dark-800"
             :class="{
               'cursor-pointer': clickableRows,
               'is-selected bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
@@ -1072,13 +1071,10 @@ tbody .sticky-col {
   background-color: theme('colors.dark.900');
 }
 
-/* hover 状态保持 */
-tbody tr:hover .sticky-col {
-  background-color: theme('colors.gray.50');
-}
-
-.dark tbody tr:hover .sticky-col {
-  background-color: theme('colors.dark.800');
+/* 固定列必须与整行使用相同的不透明悬停色。 */
+tbody tr[data-row-id]:hover,
+tbody tr[data-row-id]:hover > .sticky-col {
+  background-color: var(--table-row-hover);
 }
 
 /* 选中行：固定列在不透明底色上叠加与整行相同的选中色；悬停时整行为悬停色，固定列同样不叠加 */

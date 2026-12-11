@@ -10,4 +10,6 @@ GPT-6.3 Astra 默认价卡直接复用上游实现，保持显式目录、别名
 
 前端保留千代封面与玻璃控制台组件，明暗状态统一使用上游 useSiteColorMode；颜色配置接入上游主题变量。分层语言包在 core/console 中继续加载封面、账号状态检测与 V4 渠道监控文案。模型广场通过独立 PlazaBasePriceMultipliers 组件复用上游基础价格倍率计算，保留千代价格列布局与原生 NAI 工具价格卡。
 
-千代站点外观：未配置时使用植物绿（botanical）、象牙白（ivory）和浅色。Tailwind、运行时主题与图表共享 src/theme/qiandai.json，深色面板用 night 色阶。象牙白沿用玻璃侧栏与选中胶囊，植物绿沿用渐变按钮。管理员和访客仍可使用原有主题及跟随系统选项，已有显式偏好优先。
+千代站点外观：未配置时使用植物绿（botanical）、象牙白（ivory）和浅色。Tailwind、运行时主题与图表共享 frontend/src/theme/qiandai.json，深色面板用 night 色阶。象牙白沿用玻璃侧栏与选中胶囊，植物绿沿用渐变按钮。管理员和访客仍可使用原有主题及跟随系统选项，已有显式偏好优先。
+
+DataTable 数据行与固定列共用 --table-row-hover。默认象牙白 #fbf8f2 悬停变为 #f6f2ea；其他浅色预设取本色阶 100，避免悬停比纸面亮。深色沿用 800，移开鼠标后保留原有勾选底色。
