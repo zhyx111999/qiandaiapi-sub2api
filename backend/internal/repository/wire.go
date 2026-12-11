@@ -76,6 +76,8 @@ func ProvideSchedulerCache(rdb *redis.Client, cfg *config.Config) service.Schedu
 
 // ProviderSet is the Wire provider set for all repositories
 var ProviderSet = wire.NewSet(
+	NewTeamRepository,
+	NewSubsiteRepository,
 	ProvideAutoCreditEmailOutboxRepository,
 	ProvideRegionalMetering,
 	NewRegionalSchedulerAuthority,
@@ -88,7 +90,7 @@ var ProviderSet = wire.NewSet(
 	NewAdminGroupRepository,
 	NewCompositeModelRouteRepository,
 	NewAccountRepository,
-	NewAccountPerformanceRepository,
+	ProvideAccountPerformanceRepository,
 	NewAdminAccountRepository,
 	NewAccountOpsRepository,
 	NewOpenAIOAuthReauthRepository,
@@ -107,6 +109,7 @@ var ProviderSet = wire.NewSet(
 	NewAnnouncementRepository,
 	NewAnnouncementReadRepository,
 	NewUsageLogRepository,
+	NewVideoTaskRepository,
 	NewUsageBillingRepository,
 	NewBatchImageRepository,
 	NewGeminiCachedContentRepository,
@@ -195,7 +198,7 @@ var ProviderSet = wire.NewSet(
 	NewProxyExitInfoProber,
 	NewClaudeUsageFetcher,
 	NewClaudeOAuthClient,
-	ProvideHTTPUpstream,
+	ProvideHTTPUpstreamWithPoolGuard,
 	NewOpenAIOAuthClient,
 	NewOpenAIReferralClient,
 	NewGrokOAuthClient,

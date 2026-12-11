@@ -11,6 +11,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 // IsNovelAINativeUtilityRequest identifies only capability-based image tools.
@@ -109,6 +110,17 @@ func selectAPIKeyRequestGroup(c *gin.Context, keys *service.APIKeyService, subsc
 	}
 	if target, ok := c.Get("security_penalty.original_group_id"); ok && target != nil {
 		return key, nil
+	}
+	// This capability comes only from the owner-authenticated panel's stored
+	// task, never from an HTTP header. Keep async lookups on their original
+	// authorized group instead of selecting a new cheapest group without a model.
+	if groupID, _, ok := service.VideoTaskOwnerRoute(c.Request.Context(), key); ok && groupID != nil {
+		pinned, pinErr := keys.PinAPIKeyGroup(c.Request.Context(), key, *groupID)
+		if pinErr != nil {
+			AbortWithError(c, http.StatusForbidden, "VIDEO_TASK_GROUP_UNAVAILABLE", "Video task group is unavailable")
+			return nil, pinErr
+		}
+		return pinned, nil
 	}
 	// Native metadata uses the key's bound group without choosing a billing
 	// group or probing model capacity. Normal group authorization still follows.
@@ -263,15 +275,22 @@ func selectAPIKeyRequestGroup(c *gin.Context, keys *service.APIKeyService, subsc
 		SetOpsFallbackAPIKey(c, groups[0])
 		return groups[0], nil
 	}
-	schedulingModels := models
+	// Group routing uses explicit identities, independently of account sticky keys.
+	var routeRequest *service.GroupRouteRequest
+	ctx, routeRequest = service.WithGroupRouteRequest(ctx, service.ExtractOpenAIClientSessionID(c, body), c.FullPath()+":"+c.Request.Method+":"+gjson.GetBytes(body, "service_tier").String())
+	routeRequest.PreserveOwner = gjson.GetBytes(body, "previous_response_id").String() != "" || strings.HasPrefix(path, "/v1/files")
+	probeCtx, schedulingModels := ctx, models
 	if nativeUtility {
-		// Probe native NovelAI capacity, not an image-generation model catalog.
-		// Keep this override local to group selection: the downstream composite
-		// routing/handler still owns explicit mapping and the original body.
-		ctx = service.WithResolvedTargetPlatform(ctx, service.PlatformNovelAI)
+		// Probe native NovelAI capacity without changing downstream model routing.
+		// The request retains the shared route identity, but not this probe override.
+		probeCtx = service.WithResolvedTargetPlatform(ctx, service.PlatformNovelAI)
 		schedulingModels = nil
 	}
-	selected, err := keys.SelectRequestGroup(ctx, key, schedulingModels, kind, subscriptions, accepts, checkBilling)
+	selected, err := keys.SelectRequestGroup(probeCtx, key, schedulingModels, kind, subscriptions, accepts, checkBilling)
+	if err == nil {
+		c.Set("api_key.group_route_request", routeRequest)
+		c.Request = c.Request.WithContext(ctx)
+	}
 	if c.IsAborted() {
 		return nil, nil
 	}

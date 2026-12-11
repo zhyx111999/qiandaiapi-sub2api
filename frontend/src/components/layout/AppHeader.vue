@@ -42,6 +42,8 @@
           <span class="hidden sm:inline">{{ t('nav.docs') }}</span>
         </a>
 
+        <ThemePicker />
+
         <!-- Language Switcher -->
         <LocaleSwitcher ref="localeRef" v-model:open="localeOpen" :capsule-on="capsule.state.at === 'locale'" />
 
@@ -269,6 +271,7 @@
 </template>
 
 <script setup lang="ts">
+import ThemePicker from './ThemePicker.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

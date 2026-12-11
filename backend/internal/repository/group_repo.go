@@ -144,6 +144,8 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
 		SetForceOpenaiUltrafast(groupIn.ForceOpenAIUltrafast).
+		SetForceOpenaiUltrafastOauthOnly(groupIn.ForceOpenAIUltrafastOAuthOnly).
+		SetForceOpenaiFastOauthOnly(groupIn.ForceOpenAIFastOAuthOnly).
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetFreeOpenaiUltrafast(groupIn.FreeOpenAIUltrafast).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
@@ -379,6 +381,8 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
 		SetForceOpenaiUltrafast(groupIn.ForceOpenAIUltrafast).
+		SetForceOpenaiUltrafastOauthOnly(groupIn.ForceOpenAIUltrafastOAuthOnly).
+		SetForceOpenaiFastOauthOnly(groupIn.ForceOpenAIFastOAuthOnly).
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetFreeOpenaiUltrafast(groupIn.FreeOpenAIUltrafast).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).

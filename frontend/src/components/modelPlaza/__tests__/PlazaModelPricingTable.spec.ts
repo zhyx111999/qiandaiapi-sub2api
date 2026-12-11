@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import type { PlazaPriceMode } from '../plazaRates'
+import { defaultPlazaCurrencySettings } from '@/utils/plazaCurrency'
 import { interval, plazaGroup, tokenModel } from './plazaFixtures'
 
 vi.mock('vue-i18n', async () => {
@@ -23,6 +24,36 @@ function cells(wrapper: ReturnType<typeof mountTable>, row = 0): string[] {
 }
 
 describe('PlazaModelPricingTable', () => {
+  it('keeps native base-price tags independent of displayed currency and personal rates', async () => {
+    const model = tokenModel({ name: 'example-low-price', platform: 'openai' })
+    model.pricing!.input_price = 0.5e-6
+    model.pricing!.output_price = 3e-6
+    model.pricing!.cache_read_price = 0.06e-6
+    model.pricing!.cache_write_price = null
+    model.official_pricing = { input_price: 0.1e-6, output_price: 0.5e-6, cache_read_price: 0.01e-6, cache_write_price: null }
+    const wrapper = mount(PlazaModelPricingTable, { props: {
+      models: [model], group: plazaGroup({ rate_multiplier: 0.15 }), priceMode: 'group',
+      priceDisplay: { usdToCny: 7, settings: { ...defaultPlazaCurrencySettings(), wallet_currency: 'CNY', customer_currency: 'CNY' } }
+    } })
+    expect(wrapper.get('[data-price-field="input_price"]').text()).toContain('5×')
+    expect(wrapper.get('[data-price-field="output_price"]').text()).toContain('6×')
+    expect(cells(wrapper)[2]).toContain('¥0.45')
+    await wrapper.setProps({ group: plazaGroup({ rate_multiplier: 0.15, user_rate_multiplier: 0.1 }) })
+    expect(cells(wrapper)[2]).toContain('¥0.30')
+    expect(wrapper.get('[data-price-field="input_price"]').text()).toContain('5×')
+    await wrapper.setProps({ priceMode: 'official' })
+    expect(wrapper.find('[data-base-price-multipliers]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('preserves small nonzero native price multiples and explains rates above one', () => {
+    const model = tokenModel()
+    model.pricing!.input_price = 3e-11
+    const wrapper = mountTable([model], { rate_multiplier: 3 })
+    expect(wrapper.get('[data-price-field="input_price"]').text()).toContain('0.00001×')
+    expect(wrapper.get('[data-base-price-multipliers]').text()).toContain('modelPlaza.table.basePriceMultiplierBasisByRate')
+    wrapper.unmount()
+  })
   it('displays the final image floor only for group token prices, without multiplying it by a discount', () => {
     const model = tokenModel({ name: 'gpt-image-2', platform: 'openai' })
     model.pricing!.image_minimum_charge = 0.01
@@ -111,7 +142,7 @@ describe('PlazaModelPricingTable', () => {
     const cheap = tokenModel({ name: 'cheap', official_pricing: { input_price: 1e-6, output_price: 2e-6, cache_write_price: null, cache_read_price: null } })
     const none = tokenModel({ name: 'none', official_pricing: null })
     const wrapper = mountTable([none, cheap, tokenModel()], { platform: 'anthropic' })
-    expect(wrapper.findAll('tbody tr').map((r) => r.find('td').text())).toEqual(['claude-sonnet', 'cheap', 'none'])
+    expect(wrapper.findAll('tbody tr').map((r) => r.attributes('data-model-name'))).toEqual(['claude-sonnet', 'cheap', 'none'])
   })
 
   it('按级别顺序展示已配置的思考等级倍率，按 token 计费的生图模型带生图徽章', () => {

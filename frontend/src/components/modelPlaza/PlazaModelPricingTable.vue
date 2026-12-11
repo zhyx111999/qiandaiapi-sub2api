@@ -25,6 +25,7 @@
         <tr
           v-for="{ model: m, period, key } in rows"
           :key="key"
+          :data-model-name="m.name"
           class="border-t border-gray-100 transition-colors hover:bg-white/50 dark:border-dark-800 dark:hover:bg-white/[0.03]"
         >
           <!-- 模型名 + 复制；分时时段行标注时段 -->
@@ -64,6 +65,7 @@
                 {{ t('modelPlaza.table.reasoningMultiplierBadge', { effort, multiplier }) }}
               </span>
             </PlazaModelName>
+            <PlazaBasePriceMultipliers v-if="!isOfficial" :model="m" :rate="rate" />
           </td>
 
           <!-- 输入 / 输出：有阶梯时每档一行（档位标签只放输入列）；分组价格下方划线展示官方价 -->
@@ -145,6 +147,7 @@ import { BILLING_MODE_TOKEN, REASONING_EFFORT_LEVELS } from '@/constants/channel
 import type { ModelPlazaGroup, PlazaModel, PlazaTimePricingPeriod } from '@/api/modelPlaza'
 import type { UserPricingInterval } from '@/api/channels'
 import PlazaModelName from './PlazaModelName.vue'
+import PlazaBasePriceMultipliers from './PlazaBasePriceMultipliers.vue'
 import { contextTierLabel } from './plazaPriceKind'
 import {
   PER_MILLION,

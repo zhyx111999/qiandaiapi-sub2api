@@ -4,9 +4,9 @@ import App from './App.vue'
 import router from './router'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
+import { applySiteTheme } from '@/composables/useSiteTheme'
 import { updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
-import { initTheme } from '@/composables/useTheme'
 import '@fontsource-variable/manrope'
 import './style.css'
 
@@ -25,8 +25,6 @@ function initIOSViewportZoomFix() {
 }
 
 async function bootstrap() {
-  // Apply the theme globally before app mount (ivory unless dark was chosen) to keep all routes consistent.
-  initTheme()
   initIOSViewportZoomFix()
 
   const app = createApp(App)
@@ -37,6 +35,9 @@ async function bootstrap() {
   // This must happen after pinia is installed but before router and i18n
   const appStore = useAppStore()
   appStore.initFromInjectedConfig()
+  // Site theme (colors, radius, font) and the light/dark class, before the first paint.
+  // The visitor's saved choice (localStorage "theme") wins over the site default mode.
+  applySiteTheme(appStore.cachedPublicSettings, { colorMode: true })
 
   // Set document title immediately after config is loaded
   if (appStore.siteName && appStore.siteName !== 'Sub2API') {
@@ -44,7 +45,7 @@ async function bootstrap() {
   }
   updateFavicon(appStore.siteLogo)
 
-  await initI18n()
+  await initI18n(['core'])
 
   app.use(router)
   app.use(i18n)

@@ -25,6 +25,9 @@ const warmGray = {
 const THEMED_GRAYS = ['slate', 'zinc', 'neutral']
 const SHADES = Object.keys(warmGray)
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ')
+const themedScale = (name, palette) => Object.fromEntries(
+  Object.entries(palette).map(([shade, hex]) => [shade, `rgb(var(--c-${name}-${shade}, ${channels(hex)}) / <alpha-value>)`])
+)
 const themedGray = (name) =>
   Object.fromEntries(SHADES.map((shade) => [shade, `rgb(var(--${name}-${shade}) / <alpha-value>)`]))
 const grayVariables = (paletteOf) =>
@@ -42,7 +45,7 @@ export default {
         // Ivory card surface: every original bg-white panel, table, dialog and input follows the cover.
         white: '#fbf8f2',
         // Botanical green, shared by the existing controls and the ivory landing page.
-        primary: {
+        primary: themedScale('primary', {
           50: '#f1f8f3',
           100: '#e1f0e7',
           200: '#c1e0cf',
@@ -54,28 +57,17 @@ export default {
           800: '#254c3d',
           900: '#213f34',
           950: '#11261e'
-        },
-        // Warm neutrals retheme existing gray utilities without replacing business components.
-        gray: warmGray,
+        }),
+        // Warm defaults remain available before the native site theme is applied.
+        gray: themedScale('neutral', warmGray),
+        accent: themedScale('neutral', defaultColors.slate),
         ...Object.fromEntries(THEMED_GRAYS.map((name) => [name, themedGray(name)])),
         // 深色模式背景
-        dark: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617'
-        }
+        dark: themedScale('neutral', defaultColors.slate)
       },
       fontFamily: {
         sans: [
-          'Manrope Variable',
+          'var(--font-sans, "Manrope Variable")',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
@@ -101,7 +93,7 @@ export default {
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-primary': 'linear-gradient(135deg, #3b9271 0%, #2f785b 100%)',
+        'gradient-primary': 'linear-gradient(135deg, rgb(var(--c-primary-500, 59 146 113)) 0%, rgb(var(--c-primary-600, 47 120 91)) 100%)',
         'gradient-dark': 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
         'gradient-glass':
           'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
