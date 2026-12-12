@@ -166,30 +166,23 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 
-	// 余额模式在途预留：防止并发请求在预检时看到同一份余额而集体透支。
-	var inflightRelease func()
 	var novelAIPricing *service.NovelAIGenerationPricing
 	if service.QuotaPlatform(c.Request.Context(), apiKey) == service.PlatformNovelAI {
+		// 价卡按请求模型固定；每次转发的公式和参考图费要等账号映射完成才能预留。
 		novelAIPricing = h.gatewayService.NovelAIImagePricing(c.Request.Context(), apiKey, reqModel)
-		estimate, parseErr := service.NovelAIChatEstimate(reqModel, body, novelAIPricing)
-		if parseErr != nil {
-			h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", parseErr.Error())
+	} else {
+		inflightRelease, err := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, tokenInflightEstimate(reqModel, body))
+		if err != nil {
+			reqLog.Info("openai_chat_completions.inflight_reservation_rejected", zap.Error(err))
+			status, code, message, retryAfter := billingErrorDetails(err)
+			if retryAfter > 0 {
+				c.Header("Retry-After", strconv.Itoa(retryAfter))
+			}
+			h.handleStreamingAwareError(c, status, code, message, streamStarted)
 			return
 		}
-		inflightRelease, err = h.reserveNovelAIGeneration(c, apiKey, subscription, estimate)
-	} else {
-		inflightRelease, err = reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, tokenInflightEstimate(reqModel, body))
+		defer inflightRelease()
 	}
-	if err != nil {
-		reqLog.Info("openai_chat_completions.inflight_reservation_rejected", zap.Error(err))
-		status, code, message, retryAfter := billingErrorDetails(err)
-		if retryAfter > 0 {
-			c.Header("Retry-After", strconv.Itoa(retryAfter))
-		}
-		h.handleStreamingAwareError(c, status, code, message, streamStarted)
-		return
-	}
-	defer inflightRelease()
 
 	sessionHash := h.gatewayService.GenerateSessionHash(c, body)
 	promptCacheKey := h.gatewayService.ExtractSessionID(c, body)
@@ -380,6 +373,8 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
+		var imageHold *service.InflightReservation
+		var imageBillingErr error
 		writerSizeBeforeForward := c.Writer.Size()
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
@@ -393,8 +388,26 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			if isPoolAttempt {
 				forwardCtx = attemptPolicy.AttemptCtx
 			}
+			if novelAIPricing != nil {
+				forwardCtx = service.WithNovelAIChatAdmission(forwardCtx, novelAIPricing, func(amount float64) error {
+					imageHold, imageBillingErr = h.billingCacheService.ReserveFixedCharge(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, amount)
+					return imageBillingErr
+				})
+			}
 			return h.gatewayService.ForwardAsChatCompletions(rpmAdmission.forwardContext(forwardCtx, account), c, account, forwardBody, promptCacheKey, "")
 		}()
+		if imageBillingErr != nil {
+			h.novelAIBillingError(c, imageBillingErr, streamStarted)
+			return
+		}
+		if imageHold != nil {
+			if result == nil || result.ImageCount == 0 {
+				imageHold.HandlerDone() // 重试前归还本次预留，不能占用下一账号的额度。
+			} else {
+				c.Request = c.Request.WithContext(service.WithInflightReservation(c.Request.Context(), imageHold))
+				defer imageHold.HandlerDone()
+			}
+		}
 		if service.IsUpstreamModerationDenied(err) {
 			return
 		}
@@ -427,9 +440,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		submitChatUsage := func(res *service.OpenAIForwardResult) {
 			if res == nil {
 				return
-			}
-			if res.NovelAIGeneration != nil {
-				res.NovelAIGeneration.Pricing = novelAIPricing
 			}
 			stampOpenAIRequestedReasoningEffort(res, c)
 			userAgent := c.GetHeader("User-Agent")

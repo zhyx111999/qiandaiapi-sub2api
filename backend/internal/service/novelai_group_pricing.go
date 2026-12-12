@@ -28,13 +28,11 @@ func (s *OpenAIGatewayService) NovelAIImagePricing(ctx context.Context, key *API
 	return quote
 }
 
-func (g *NovelAIGeneration) baseUSD(pixels int64) float64 {
-	if g.Pricing != nil {
-		if tier := NovelAIPixelTier(g.Pricing.tiers, pixels); tier != nil {
-			return *tier.PerRequestPrice
-		}
+func (p *NovelAIGenerationPricing) pixelTier(area int64) *PricingInterval {
+	if p == nil {
+		return nil
 	}
-	return g.basePoints(pixels) * novelAIAnlasCostUSD
+	return NovelAIPixelTier(p.tiers, area)
 }
 
 // Validate the opt-in policy on write. Unlike channel display cards, every
@@ -86,7 +84,7 @@ type NovelAIFormulaGuide struct {
 func NovelAIPricingGuide() NovelAIFormulaGuide {
 	guide := NovelAIFormulaGuide{MaxSmallPixels: novelAIPixels1K}
 	for _, model := range []string{"nai-diffusion-4-5-full", "nai-diffusion-5-full", "nai-diffusion-5-full-medium"} {
-		row := NovelAIFormulaRow{Model: model, SmallUSD: defaultNovelAIGeneration(model).baseUSD(novelAIPixels1K)}
+		row := NovelAIFormulaRow{Model: model, SmallUSD: defaultNovelAIGeneration(model).Estimate(novelAIPixels1K, 1, 1)}
 		if !novelAIMedium(model) {
 			vibe, precise := novelAIReferenceRates(model)
 			vibeUSD, preciseUSD := float64(vibe)*novelAIAnlasCostUSD, float64(precise)*novelAIAnlasCostUSD

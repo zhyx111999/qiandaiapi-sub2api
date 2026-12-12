@@ -113,7 +113,7 @@ func (h *OpenAIGatewayHandler) NovelAI(c *gin.Context) {
 	}
 	if !req.IsNativeUtility() {
 		req.Generation.Pricing = h.gatewayService.NovelAIImagePricing(c.Request.Context(), apiKey, req.Model)
-		amount := req.Generation.Estimate(req.Width, req.Height, req.Samples) * req.Generation.Pricing.Rate
+		amount := req.Generation.Estimate(req.Width, req.Height, req.Samples)
 		inflightDone, inflightErr := h.reserveNovelAIGeneration(c, apiKey, subscription, amount)
 		if inflightErr != nil {
 			h.novelAIBillingError(c, inflightErr, streamStarted)

@@ -57,8 +57,14 @@ func TestNovelAIGroupPricingChatAndZero(t *testing.T) {
 	svc := &OpenAIGatewayService{}
 	price := func(model string) float64 {
 		q := svc.NovelAIImagePricing(context.Background(), key, model)
-		estimate, err := NovelAIChatEstimate(model, []byte(`{"messages":[{"role":"user","content":"draw"}]}`), q)
+		g, width, height, err := novelAIChatGeneration(model, []byte(`{"messages":[{"role":"user","content":"draw"}]}`))
 		require.NoError(t, err)
+		var estimate float64
+		ctx := WithNovelAIChatAdmission(context.Background(), q, func(amount float64) error {
+			estimate = amount
+			return nil
+		})
+		require.NoError(t, g.reserveChat(ctx, width, height))
 		return estimate
 	}
 	require.InDelta(t, .015, price("nai-diffusion-4-5-full"), 1e-12)

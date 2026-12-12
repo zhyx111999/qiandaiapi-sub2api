@@ -6,6 +6,8 @@ import (
 	"errors"
 	"math"
 	"strings"
+
+	"github.com/shopspring/decimal"
 )
 
 // NovelAIGeneration records billing parameters and the areas of complete images delivered.
@@ -91,23 +93,49 @@ func (g *NovelAIGeneration) referencePoints() int {
 	return vibe*g.Vibes + precise*g.Precise
 }
 
-func (g *NovelAIGeneration) cost(rate float64) *CostBreakdown {
-	var output float64
-	for _, p := range g.Pixels {
-		output += g.baseUSD(p)
+// priceImages uses one requested size repeated N times for admission, and
+// each delivered image once for settlement. Keep formula points intact and
+// add custom USD prices in decimal before applying the user rate and rounding.
+func (g *NovelAIGeneration) priceImages(areas []int64, copies int, rate float64) *CostBreakdown {
+	var points float64
+	var custom decimal.Decimal
+	for _, area := range areas {
+		if tier := g.Pricing.pixelTier(area); tier != nil {
+			custom = custom.Add(decimal.NewFromFloat(*tier.PerRequestPrice))
+		} else {
+			points += g.basePoints(area)
+		}
 	}
-	references := float64(len(g.Pixels)*g.referencePoints()) * novelAIAnlasCostUSD
-	total := output + references
-	return &CostBreakdown{ImageOutputCost: output, ImageInputCost: references,
-		TotalCost: total, ActualCost: total * rate, BillingMode: string(BillingModeImage)}
+	count := decimal.NewFromInt(int64(copies))
+	unit := decimal.NewFromFloat(novelAIAnlasCostUSD)
+	output := decimal.NewFromFloat(points).Mul(count).Mul(unit).Add(custom.Mul(count))
+	references := decimal.NewFromInt(int64(len(areas) * g.referencePoints())).Mul(count).Mul(unit)
+	total := output.Add(references)
+	return &CostBreakdown{
+		ImageOutputCost: output.Round(UsageBillingMonetaryScale).InexactFloat64(),
+		ImageInputCost:  references.InexactFloat64(),
+		TotalCost:       total.Round(UsageBillingMonetaryScale).InexactFloat64(),
+		ActualCost:      total.Mul(decimal.NewFromFloat(rate)).Round(UsageBillingMonetaryScale).InexactFloat64(),
+		BillingMode:     string(BillingModeImage),
+	}
 }
 
+func (g *NovelAIGeneration) cost(rate float64) *CostBreakdown {
+	return g.priceImages(g.Pixels, 1, rate)
+}
+
+// Estimate quotes the formula at face value without a user. Once a pricing
+// snapshot is attached, include its rate (including zero) before rounding.
 func (g *NovelAIGeneration) Estimate(width, height int64, count int) float64 {
 	pixels := novelAIPixels1K
 	if width > 0 && height > 0 && width <= math.MaxInt64/height {
 		pixels = width * height
 	}
-	return (g.baseUSD(pixels) + float64(g.referencePoints())*novelAIAnlasCostUSD) * float64(count)
+	rate := 1.0
+	if g.Pricing != nil {
+		rate = g.Pricing.Rate
+	}
+	return g.priceImages([]int64{pixels}, count, rate).ActualCost
 }
 
 func (s *OpenAIGatewayService) NovelAIUserRate(ctx context.Context, key *APIKey) float64 {
