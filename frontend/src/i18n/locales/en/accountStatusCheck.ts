@@ -36,6 +36,7 @@ export default {
   errors: {
     disabled: 'Status checks are off for this account',
     running: 'A check is already running for this account',
+    waitingForReset: 'Check skipped while waiting for quota to reset. Scheduled checks will resume when quota is available.',
     openaiOnly: 'Status checks only support OpenAI accounts',
     inherited: 'Shadow accounts inherit status and cannot be checked separately',
     invalid: 'Status check settings are invalid',

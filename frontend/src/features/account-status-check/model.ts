@@ -1,5 +1,5 @@
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
-import { ERROR_DISABLED, ERROR_INHERITED, ERROR_INVALID, ERROR_OPENAI_ONLY, ERROR_RUNNING } from './api'
+import { ERROR_DISABLED, ERROR_INHERITED, ERROR_INVALID, ERROR_OPENAI_ONLY, ERROR_RESET, ERROR_RUNNING } from './api'
 import type { AccountStatusCheckCapabilities, AccountStatusCheckConfig, AccountStatusCheckSettings } from './types'
 
 /** 状态检测适用于全部 OpenAI 凭据类型。 */
@@ -53,6 +53,7 @@ export function statusCheckErrorMessage(error: unknown, t: Translate): string {
   const code = extractApiErrorCode(error)
   if (code === ERROR_DISABLED) return t('accountStatusCheck.errors.disabled')
   if (code === ERROR_RUNNING) return t('accountStatusCheck.errors.running')
+  if (code === ERROR_RESET) return t('accountStatusCheck.errors.waitingForReset')
   if (code === ERROR_OPENAI_ONLY) return t('accountStatusCheck.errors.openaiOnly')
   if (code === ERROR_INHERITED) return t('accountStatusCheck.errors.inherited')
   if (code === ERROR_INVALID) return t('accountStatusCheck.errors.invalid')

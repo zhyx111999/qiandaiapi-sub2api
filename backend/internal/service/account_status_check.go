@@ -13,13 +13,13 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-// 账号状态检测（降智检测）：管理员给 OpenAI 账号打开后，定时用检测模型答官方内置糖果题、展示答题
-// 状态。默认关闭；检测模型默认 gpt-6.1-sol，不替管理员按账号挑模型：填什么就用什么，清空不检测。
-// 检测本身只观察，不改账号代理、处罚或计费；调度只由账号自己开启的策略改变（account_status_check_policy.go）。
+// 账号状态检测（降智检测）：新建 OpenAI OAuth 母账号时启用内置糖果题，存量账号沿用原设置。
+// 检测使用管理员填写的模型，清空不检测。
+// 检测请求只观察；答错停调度和恢复后重开由账号各自的策略控制（account_status_check_policy.go）。
 
 const (
 	accountStatusCheckDefaultInterval = 5
-	accountStatusCheckDefaultModel    = "gpt-6.1-sol"
+	accountStatusCheckDefaultModel    = "gpt-6.3-astra"
 	accountStatusCheckDefaultEffort   = "low"
 	accountStatusCheckDefaultTimeout  = 600
 	accountStatusCheckIntervalMin     = 1
@@ -37,6 +37,7 @@ var (
 	ErrAccountStatusCheckOpenAIOnly = infraerrors.BadRequest("ACCOUNT_STATUS_CHECK_OPENAI_ONLY", "status checks require an OpenAI account")
 	ErrAccountStatusCheckOff        = infraerrors.Conflict("ACCOUNT_STATUS_CHECK_DISABLED", "automatic status checking is disabled")
 	ErrAccountStatusCheckRunning    = infraerrors.Conflict("ACCOUNT_STATUS_CHECK_RUNNING", "a status check is already running")
+	ErrAccountStatusCheckReset      = infraerrors.Conflict("ACCOUNT_STATUS_CHECK_RESET", "waiting for account quota to reset")
 	ErrAccountStatusCheckInherited  = infraerrors.Conflict("ACCOUNT_STATUS_CHECK_INHERITED", "edit or run the parent account's status check")
 )
 
@@ -73,11 +74,36 @@ func (c AccountStatusCheckConfig) actual() AccountStatusCheckConfig {
 	return c
 }
 
-// 没有记录的账号不检测；管理员打开时自动检测默认随之开启，检测模型默认 gpt-6.1-sol。
+// 无记录的存量账号只展示默认参数，读取时不自动开通。
 func defaultAccountStatusCheckConfig(id int64) AccountStatusCheckConfig {
-	return AccountStatusCheckConfig{AccountID: id, Enabled: false, CheckEnabled: true, Model: accountStatusCheckDefaultModel,
-		IntervalMinutes: accountStatusCheckDefaultInterval, ReasoningEffort: accountStatusCheckDefaultEffort,
-		TimeoutSeconds: accountStatusCheckDefaultTimeout}
+	return AccountStatusCheckConfig{
+		AccountID:         id,
+		CheckEnabled:      true,
+		Model:             accountStatusCheckDefaultModel,
+		IntervalMinutes:   accountStatusCheckDefaultInterval,
+		ReasoningEffort:   accountStatusCheckDefaultEffort,
+		TimeoutSeconds:    accountStatusCheckDefaultTimeout,
+		DisableOnDegraded: true,
+		ReopenOnRecovered: true,
+	}
+}
+
+// AccountStatusCheckAppliesOnCreate 只为新建的 OpenAI OAuth 母账号建计划；PAT 和 Agent Identity 也使用 OAuth 类型字段。
+func AccountStatusCheckAppliesOnCreate(a *Account) bool {
+	return a != nil && a.IsOpenAIOAuth() && !a.IsShadow() && !a.IsOpenAIPersonalAccessToken() && !a.IsOpenAIAgentIdentity()
+}
+
+// InitialAccountStatusCheck 与手动开启复用同一套参数、糖果题与计划校验。
+func InitialAccountStatusCheck(id int64, now time.Time) (AccountStatusCheckConfig, *ScheduledTestPlan, error) {
+	cfg := defaultAccountStatusCheckConfig(id)
+	cfg.Enabled = true
+	plan := accountStatusCheckPlan(&ScheduledTestPlan{AccountID: id}, cfg)
+	next, err := nextPlanRun(plan, now)
+	if err != nil {
+		return cfg, nil, err
+	}
+	plan.NextRunAt = &next
+	return cfg, plan, nil
 }
 
 type AccountStatusCheckInput struct {
@@ -195,8 +221,9 @@ type AccountStatusCheckLimits struct {
 }
 
 func AccountStatusCheckCapabilitiesView() AccountStatusCheckCapabilities {
+	cfg := defaultAccountStatusCheckConfig(0)
 	return AccountStatusCheckCapabilities{
-		Defaults: AccountStatusCheckDefaults{accountStatusCheckDefaultInterval, accountStatusCheckDefaultEffort, accountStatusCheckDefaultTimeout, false, false},
+		Defaults: AccountStatusCheckDefaults{cfg.IntervalMinutes, cfg.ReasoningEffort, cfg.TimeoutSeconds, cfg.DisableOnDegraded, cfg.ReopenOnRecovered},
 		Limits:   AccountStatusCheckLimits{1, 1440, 5, 600}, Efforts: slices.Clone(accountStatusCheckEfforts)}
 }
 
@@ -404,6 +431,9 @@ func (s *AccountStatusCheckService) Run(ctx context.Context, id int64) error {
 	}
 	if cfg == nil || !cfg.Enabled || !cfg.CheckEnabled || cfg.PlanID == nil {
 		return ErrAccountStatusCheckOff
+	}
+	if statusCheckWaitingForReset(a, s.now()) {
+		return ErrAccountStatusCheckReset
 	}
 	queued, err := s.store.MarkPlanDue(ctx, *cfg.PlanID)
 	if err != nil {

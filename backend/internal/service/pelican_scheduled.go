@@ -142,9 +142,9 @@ func (s *ScheduledTestRunnerService) runPelicanPlan(ctx context.Context, plan *S
 	// Re-read quota after claiming: the account may have exhausted its quota
 	// since template selection or ListDue. Do not turn a skipped run into a
 	// quality verdict, or disturb ownership used by later recovery rounds.
-	available, quotaErr := s.qualityTemplateQuotaAvailable(ctx, plan)
+	available, quotaErr := s.pelicanQuotaAvailable(ctx, plan)
 	if quotaErr != nil || !available {
-		logger.LegacyPrintf("service.scheduled_test_runner", "pelican plan=%d account=%d skipped: template quota unavailable", plan.ID, plan.AccountID)
+		logger.LegacyPrintf("service.scheduled_test_runner", "pelican plan=%d account=%d skipped: quota unavailable (lookup error: %v)", plan.ID, plan.AccountID, quotaErr)
 		finishCtx, stop := context.WithTimeout(context.Background(), 30*time.Second)
 		defer stop()
 		var finishErr error

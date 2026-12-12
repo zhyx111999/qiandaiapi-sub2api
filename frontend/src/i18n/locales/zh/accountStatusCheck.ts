@@ -36,6 +36,7 @@ export default {
   errors: {
     disabled: '该账号的状态检测已关闭，无法立即检测',
     running: '该账号正在检测中，请稍后再看结果',
+    waitingForReset: '账号正在等待额度刷新，本次不检测。额度恢复后将按计划继续检测。',
     openaiOnly: '状态检测仅支持 OpenAI 账号',
     inherited: '影子账号只读继承母账号状态，不能单独检测',
     invalid: '状态检测设置无效',

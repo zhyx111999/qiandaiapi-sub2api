@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
@@ -12,6 +13,19 @@ import (
 type statusCheckQueryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// 单个添加、批量导入和带分组创建都在写入账号的事务内调用，失败时不留下孤立计划或未检测的账号。
+func createAccountStatusCheck(ctx context.Context, tx statusCheckQueryer, id int64) error {
+	cfg, plan, err := service.InitialAccountStatusCheck(id, time.Now())
+	if err != nil {
+		return err
+	}
+	if err := insertStatusCheckPlan(ctx, tx, plan); err != nil {
+		return err
+	}
+	cfg.PlanID = &plan.ID
+	return saveStatusCheckConfig(ctx, tx, &cfg)
 }
 
 func insertStatusCheckPlan(ctx context.Context, q statusCheckQueryer, p *service.ScheduledTestPlan) error {

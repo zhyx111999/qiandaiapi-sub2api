@@ -12,8 +12,8 @@ describe('状态检测配置模型', () => {
 
   it('照服务端的设置读取，没有记录的账号保持关闭、带默认检测模型', () => {
     expect(settingsFromConfig(config({ enabled: false }), caps())).toMatchObject({ enabled: false, interval_minutes: 2 })
-    expect(settingsFromConfig(config({ configured: false, enabled: false, interval_minutes: 5, model: 'gpt-6.1-sol' }), caps()))
-      .toMatchObject({ enabled: false, check_enabled: true, interval_minutes: 5, model: 'gpt-6.1-sol' })
+    expect(settingsFromConfig(config({ configured: false, enabled: false, ...caps().defaults, model: 'gpt-6.3-astra' }), caps()))
+      .toMatchObject({ enabled: false, check_enabled: true, ...caps().defaults, model: 'gpt-6.3-astra' })
   })
 
   it('数值和推理强度遵循服务端范围', () => {
@@ -33,7 +33,7 @@ describe('状态检测配置模型', () => {
   })
 
   it('错误码保持可读', () => {
-    for (const [code, key] of [['DISABLED', 'disabled'], ['RUNNING', 'running'], ['OPENAI_ONLY', 'openaiOnly'], ['INHERITED', 'inherited'], ['INVALID', 'invalid']]) {
+    for (const [code, key] of [['DISABLED', 'disabled'], ['RUNNING', 'running'], ['RESET', 'waitingForReset'], ['OPENAI_ONLY', 'openaiOnly'], ['INHERITED', 'inherited'], ['INVALID', 'invalid']]) {
       expect(statusCheckErrorMessage({ reason: `ACCOUNT_STATUS_CHECK_${code}` }, t)).toBe(`accountStatusCheck.errors.${key}`)
     }
     expect(statusCheckErrorMessage({ message: '服务端错误' }, t)).toBe('服务端错误')

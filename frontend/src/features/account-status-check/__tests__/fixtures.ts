@@ -3,7 +3,7 @@ import zh from '@/i18n/locales/zh/accountStatusCheck'
 import type { AccountStatusCheckCapabilities, AccountStatusCheckConfig, AccountStatusCheckStatusItem } from '../types'
 
 export const caps = (): AccountStatusCheckCapabilities => ({
-  defaults: { interval_minutes: 5, reasoning_effort: 'low', timeout_seconds: 600, disable_on_degraded: false, reopen_on_recovered: false },
+  defaults: { interval_minutes: 5, reasoning_effort: 'low', timeout_seconds: 600, disable_on_degraded: true, reopen_on_recovered: true },
   limits: { interval_min: 1, interval_max: 1440, timeout_min: 5, timeout_max: 600 },
   efforts: ['none', 'low', 'medium', 'high', 'xhigh']
 })

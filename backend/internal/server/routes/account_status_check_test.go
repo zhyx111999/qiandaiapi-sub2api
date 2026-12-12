@@ -180,13 +180,13 @@ func TestAccountStatusCheckRoutesFollowTheContract(t *testing.T) {
 
 	code, reply := env.call(t, http.MethodGet, base+"/capabilities", "")
 	require.Equal(t, http.StatusOK, code)
-	require.JSONEq(t, `{"defaults":{"interval_minutes":5,"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":false,"reopen_on_recovered":false},
+	require.JSONEq(t, `{"defaults":{"interval_minutes":5,"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":true,"reopen_on_recovered":true},
 		"limits":{"interval_min":1,"interval_max":1440,"timeout_min":5,"timeout_max":600},"efforts":["none","low","medium","high","xhigh"]}`, string(reply.Data))
 
 	code, reply = env.call(t, http.MethodGet, base+"/accounts/1", "")
 	require.Equal(t, http.StatusOK, code)
-	require.JSONEq(t, `{"account_id":1,"configured":false,"enabled":false,"check_enabled":true,"interval_minutes":5,"model":"gpt-6.1-sol",
-		"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":false,"reopen_on_recovered":false,"plan_id":null,"inherited_from_account_id":null}`, string(reply.Data))
+	require.JSONEq(t, `{"account_id":1,"configured":false,"enabled":false,"check_enabled":true,"interval_minutes":5,"model":"gpt-6.3-astra",
+		"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":true,"reopen_on_recovered":true,"plan_id":null,"inherited_from_account_id":null}`, string(reply.Data))
 
 	for _, tc := range []struct {
 		method, path, body string

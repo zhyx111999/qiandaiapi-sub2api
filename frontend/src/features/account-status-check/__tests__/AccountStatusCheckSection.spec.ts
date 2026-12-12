@@ -97,7 +97,16 @@ describe('状态检测独立编辑区', () => {
     expect(mocks.changed).toHaveBeenCalledTimes(1)
   })
 
-  it('降智关闭调度与恢复后打开调度默认关闭，各自单独提交', async () => {
+  it('新授权账号的两个调度开关都开启，模型来自服务端', async () => {
+    mocks.get.mockResolvedValue(config({ model: 'gpt-6.3-astra', disable_on_degraded: true, reopen_on_recovered: true }))
+    const wrapper = await mountHost({ accountId: 42 })
+    expect(wrapper.get('[data-testid="account-status-check-disable-on-degraded"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="account-status-check-reopen-on-recovered"]').attributes('aria-checked')).toBe('true')
+    expect((wrapper.get('[data-testid="account-status-check-model"]').element as HTMLInputElement).value).toBe('gpt-6.3-astra')
+    expect(mocks.put).not.toHaveBeenCalled()
+  })
+
+  it('保留已关闭的降智和恢复策略，各自单独提交', async () => {
     const closeToggle = '[data-testid="account-status-check-disable-on-degraded"]'
     const reopenToggle = '[data-testid="account-status-check-reopen-on-recovered"]'
     const wrapper = await mountHost({ accountId: 42 })

@@ -183,7 +183,36 @@ func statusCheckOn(t *testing.T, s *AccountStatusCheckService, id int64, model s
 	return view
 }
 
-// 默认关闭：没有记录的账号不检测；打开后只用填写的模型（填什么用什么），不填不建计划。
+func TestAccountStatusCheckOnCreate(t *testing.T) {
+	for _, a := range []*Account{
+		nil,
+		{Platform: PlatformOpenAI, Type: AccountTypeAPIKey},
+		{Platform: PlatformOpenAI, Type: AccountTypeSetupToken},
+		{Platform: PlatformGemini, Type: AccountTypeOAuth},
+		{Platform: PlatformOpenAI, Type: AccountTypeOAuth, ParentAccountID: statusCheckID(2)},
+		{Platform: PlatformOpenAI, Type: AccountTypeOAuth, Credentials: map[string]any{openAIAuthModeCredentialKey: OpenAIAuthModeAgentIdentity}},
+		{Platform: PlatformOpenAI, Type: AccountTypeOAuth, Credentials: map[string]any{openAIAuthModeCredentialKey: OpenAIAuthModePersonalAccessToken}},
+	} {
+		require.False(t, AccountStatusCheckAppliesOnCreate(a))
+	}
+	require.True(t, AccountStatusCheckAppliesOnCreate(&Account{Platform: PlatformOpenAI, Type: AccountTypeOAuth}))
+	now := time.Date(2026, 12, 12, 10, 1, 0, 0, time.UTC)
+	cfg, plan, err := InitialAccountStatusCheck(42, now)
+	require.NoError(t, err)
+	require.Equal(t, int64(42), cfg.AccountID)
+	require.Equal(t, cfg.AccountID, plan.AccountID)
+	require.True(t, cfg.Enabled && cfg.CheckEnabled && plan.Enabled)
+	require.True(t, cfg.DisableOnDegraded && cfg.ReopenOnRecovered)
+	require.False(t, plan.AutoRecover, "only the status check policy can reopen scheduling")
+	require.Equal(t, "gpt-6.3-astra", cfg.Model)
+	require.Equal(t, cfg.Model, plan.ModelID)
+	require.Equal(t, cfg.Model, plan.PelicanConfig.ModelID)
+	require.True(t, accountStatusCheckObservation(plan.PelicanConfig))
+	require.Equal(t, "*/5 * * * *", plan.CronExpression)
+	require.Equal(t, now.Add(4*time.Minute), *plan.NextRunAt)
+}
+
+// 存量账号无记录时仍关闭；管理员清空模型时不建计划。
 func TestAccountStatusCheckOffUntilTurnedOn(t *testing.T) {
 	s, r := statusCheckHarness(t)
 	ctx := context.Background()
@@ -199,7 +228,7 @@ func TestAccountStatusCheckOffUntilTurnedOn(t *testing.T) {
 		view, err := s.Get(ctx, id)
 		require.NoError(t, err)
 		require.False(t, view.Configured || view.Enabled, "off until an administrator turns it on")
-		require.Equal(t, "gpt-6.1-sol", view.Model, "the default check model")
+		require.Equal(t, "gpt-6.3-astra", view.Model, "the default check model")
 		require.Nil(t, view.PlanID)
 	}
 	items, err := s.Status(ctx, []int64{1, 2})
@@ -214,8 +243,8 @@ func TestAccountStatusCheckOffUntilTurnedOn(t *testing.T) {
 	// Turned on as it stands: the default check model.
 	view, err := s.Update(ctx, 2, AccountStatusCheckInput{Enabled: statusCheckBool(true)})
 	require.NoError(t, err)
-	require.Equal(t, "gpt-6.1-sol", view.Model)
-	require.Equal(t, "gpt-6.1-sol", r.plans.plans[*view.PlanID].ModelID)
+	require.Equal(t, "gpt-6.3-astra", view.Model)
+	require.Equal(t, "gpt-6.3-astra", r.plans.plans[*view.PlanID].ModelID)
 
 	// On with the model cleared: saved, nothing to run.
 	view = statusCheckOn(t, s, 1, "")
@@ -293,8 +322,8 @@ func TestAccountStatusCheckManualOff(t *testing.T) {
 func TestAccountStatusCheckTimeout(t *testing.T) {
 	cfg := defaultAccountStatusCheckConfig(1)
 	require.False(t, cfg.Enabled, "off by default")
-	require.Equal(t, "gpt-6.1-sol", cfg.Model)
-	require.False(t, cfg.DisableOnDegraded || cfg.ReopenOnRecovered, "the policies are opt-in")
+	require.Equal(t, "gpt-6.3-astra", cfg.Model)
+	require.True(t, cfg.DisableOnDegraded && cfg.ReopenOnRecovered)
 	cfg.Enabled, cfg.Model = true, "gpt-6-astra"
 	p := accountStatusCheckPlan(&ScheduledTestPlan{AccountID: 1}, cfg)
 	require.True(t, p.Enabled)
@@ -498,6 +527,29 @@ func TestAccountStatusCheckReopenAloneDoesNothing(t *testing.T) {
 	require.Empty(t, r.admin.updates)
 	require.False(t, r.admin.accounts[1].Schedulable)
 	require.True(t, plan(1).Enabled)
+}
+
+func TestAccountStatusCheckNewOAuthPolicyCycle(t *testing.T) {
+	s, r := statusCheckHarness(t)
+	ctx := context.Background()
+	a := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Schedulable: true}
+	r.admin.accounts[a.ID] = a
+	cfg, plan, err := InitialAccountStatusCheck(a.ID, time.Now())
+	require.NoError(t, err)
+	require.NoError(t, r.SavePlan(ctx, &cfg, plan))
+	s.followStatusCheck(ctx, plan, statusCheckFailed)
+	require.True(t, a.Schedulable)
+	s.followStatusCheck(ctx, plan, statusCheckWrong)
+	require.False(t, a.Schedulable)
+	require.True(t, r.plans.plans[*cfg.PlanID].Enabled)
+	s.followStatusCheck(ctx, plan, statusCheckRight)
+	require.True(t, a.Schedulable)
+	require.Nil(t, r.rows[a.ID].DegradedClosedAt)
+	_, err = s.Update(ctx, a.ID, AccountStatusCheckInput{Enabled: statusCheckBool(true), DisableOnDegraded: statusCheckBool(false), ReopenOnRecovered: statusCheckBool(false)})
+	require.NoError(t, err)
+	view, err := s.Update(ctx, a.ID, AccountStatusCheckInput{Enabled: statusCheckBool(true)})
+	require.NoError(t, err)
+	require.False(t, view.DisableOnDegraded || view.ReopenOnRecovered)
 }
 
 func TestAccountStatusCheckHearsTheRunner(t *testing.T) {
