@@ -116,10 +116,11 @@ func novelAIChatGeneration(model string, body []byte) (*NovelAIGeneration, int64
 	return g, 1216, 832, nil
 }
 
-func NovelAIChatEstimate(model string, body []byte) (float64, error) {
+func NovelAIChatEstimate(model string, body []byte, pricing *NovelAIGenerationPricing) (float64, error) {
 	g, w, h, err := novelAIChatGeneration(model, body)
 	if err != nil {
 		return 0, err
 	}
-	return g.Estimate(w, h, 1), nil
+	g.Pricing = pricing
+	return g.Estimate(w, h, 1) * pricing.Rate, nil
 }

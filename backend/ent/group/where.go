@@ -260,6 +260,11 @@ func LongContextPricingEnabled(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldLongContextPricingEnabled, v))
 }
 
+// NovelaiCustomPricingEnabled applies equality check predicate on the "novelai_custom_pricing_enabled" field. It's identical to NovelaiCustomPricingEnabledEQ.
+func NovelaiCustomPricingEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldNovelaiCustomPricingEnabled, v))
+}
+
 // ClaudeCodeOnly applies equality check predicate on the "claude_code_only" field. It's identical to ClaudeCodeOnlyEQ.
 func ClaudeCodeOnly(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldClaudeCodeOnly, v))
@@ -2188,6 +2193,16 @@ func LongContextPricingEnabledEQ(v bool) predicate.Group {
 // LongContextPricingEnabledNEQ applies the NEQ predicate on the "long_context_pricing_enabled" field.
 func LongContextPricingEnabledNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldLongContextPricingEnabled, v))
+}
+
+// NovelaiCustomPricingEnabledEQ applies the EQ predicate on the "novelai_custom_pricing_enabled" field.
+func NovelaiCustomPricingEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldNovelaiCustomPricingEnabled, v))
+}
+
+// NovelaiCustomPricingEnabledNEQ applies the NEQ predicate on the "novelai_custom_pricing_enabled" field.
+func NovelaiCustomPricingEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldNovelaiCustomPricingEnabled, v))
 }
 
 // ModelPricingIsNil applies the IsNil predicate on the "model_pricing" field.

@@ -139,6 +139,7 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 	return &Group{
 		ModelPricing:                    prices,
 		LongContextPricingEnabled:       source.LongContextPricingEnabled,
+		NovelAICustomPricingEnabled:     source.NovelAICustomPricingEnabled,
 		Name:                            duplicateGroupName(source.Name, 1),
 		Description:                     source.Description,
 		I18n:                            cloneGroupI18nForDuplicate(source.I18n),

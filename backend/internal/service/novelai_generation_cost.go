@@ -16,6 +16,7 @@ type NovelAIGeneration struct {
 	Vibes    int
 	Precise  int
 	Pixels   []int64
+	Pricing  *NovelAIGenerationPricing
 }
 
 func novelAIMedium(model string) bool {
@@ -91,13 +92,13 @@ func (g *NovelAIGeneration) referencePoints() int {
 }
 
 func (g *NovelAIGeneration) cost(rate float64) *CostBreakdown {
-	var points float64
+	var output float64
 	for _, p := range g.Pixels {
-		points += g.basePoints(p)
+		output += g.baseUSD(p)
 	}
-	references := float64(len(g.Pixels) * g.referencePoints())
-	total := (points + references) * novelAIAnlasCostUSD
-	return &CostBreakdown{ImageOutputCost: points * novelAIAnlasCostUSD, ImageInputCost: references * novelAIAnlasCostUSD,
+	references := float64(len(g.Pixels)*g.referencePoints()) * novelAIAnlasCostUSD
+	total := output + references
+	return &CostBreakdown{ImageOutputCost: output, ImageInputCost: references,
 		TotalCost: total, ActualCost: total * rate, BillingMode: string(BillingModeImage)}
 }
 
@@ -106,7 +107,7 @@ func (g *NovelAIGeneration) Estimate(width, height int64, count int) float64 {
 	if width > 0 && height > 0 && width <= math.MaxInt64/height {
 		pixels = width * height
 	}
-	return (g.basePoints(pixels) + float64(g.referencePoints())) * float64(count) * novelAIAnlasCostUSD
+	return (g.baseUSD(pixels) + float64(g.referencePoints())*novelAIAnlasCostUSD) * float64(count)
 }
 
 func (s *OpenAIGatewayService) NovelAIUserRate(ctx context.Context, key *APIKey) float64 {

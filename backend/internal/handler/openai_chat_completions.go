@@ -168,13 +168,15 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 
 	// 余额模式在途预留：防止并发请求在预检时看到同一份余额而集体透支。
 	var inflightRelease func()
+	var novelAIPricing *service.NovelAIGenerationPricing
 	if service.QuotaPlatform(c.Request.Context(), apiKey) == service.PlatformNovelAI {
-		estimate, parseErr := service.NovelAIChatEstimate(reqModel, body)
+		novelAIPricing = h.gatewayService.NovelAIImagePricing(c.Request.Context(), apiKey, reqModel)
+		estimate, parseErr := service.NovelAIChatEstimate(reqModel, body, novelAIPricing)
 		if parseErr != nil {
 			h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", parseErr.Error())
 			return
 		}
-		inflightRelease, err = h.reserveNovelAIGeneration(c, apiKey, subscription, estimate*h.gatewayService.NovelAIUserRate(c.Request.Context(), apiKey))
+		inflightRelease, err = h.reserveNovelAIGeneration(c, apiKey, subscription, estimate)
 	} else {
 		inflightRelease, err = reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, tokenInflightEstimate(reqModel, body))
 	}
@@ -425,6 +427,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		submitChatUsage := func(res *service.OpenAIForwardResult) {
 			if res == nil {
 				return
+			}
+			if res.NovelAIGeneration != nil {
+				res.NovelAIGeneration.Pricing = novelAIPricing
 			}
 			stampOpenAIRequestedReasoningEffort(res, c)
 			userAgent := c.GetHeader("User-Agent")

@@ -171,6 +171,7 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 		ProfitControlEnabled:          g.ProfitControlEnabled,
 		ProfitMinMargin:               g.ProfitMinMargin,
 		ProfitSafetyBuffer:            g.ProfitSafetyBuffer,
+		NovelAICustomPricingEnabled:   g.NovelAICustomPricingEnabled,
 		ModelPricing:                  g.ModelPricing,
 		ModelRouting:                  g.ModelRouting,
 		ModelRoutingEnabled:           g.ModelRoutingEnabled,
