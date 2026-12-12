@@ -224,6 +224,19 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 	// the outbound request (for example GLM xhigh is forwarded as max).
 	reasoningEffort := extractOpenAIReasoningEffortFromBody(upstreamBody, upstreamModel, billingModel, originalModel)
 	reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, upstreamBody, upstreamModel)
+	// Resolve and reserve against this attempt's exact outbound model/body.
+	// Keep the same generation for settlement; only delivery pixels change.
+	var generation *NovelAIGeneration
+	if account.Platform == PlatformNovelAI {
+		var width, height int64
+		generation, width, height, err = novelAIChatGeneration(upstreamModel, upstreamBody)
+		if err != nil {
+			return nil, rejectGatewayRequest(c, writeChatCompletionsError, err.Error(), err)
+		}
+		if err := generation.reserveChat(ctx, width, height); err != nil {
+			return nil, err
+		}
+	}
 	forwardBoundary := requesttiming.Now(ctx)
 	defer func() {
 		if result != nil {
@@ -282,15 +295,6 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 		s.updateGrokUsageFromResponse(withGrokTeamRateLimitModel(ctx, upstreamModel), account, resp.Header, resp.StatusCode)
 	}
 
-	// Use the actual upstream model when a public alias was resolved.
-	var generation *NovelAIGeneration
-	if account.Platform == PlatformNovelAI {
-		var parseErr error
-		generation, _, _, parseErr = novelAIChatGeneration(upstreamModel, upstreamBody)
-		if parseErr != nil {
-			return nil, parseErr
-		}
-	}
 	// 8. Forward response
 	var forwardErr error
 	if clientStream {

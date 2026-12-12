@@ -422,6 +422,11 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if err != nil {
 		return nil, err
 	}
+	if input.NovelAICustomPricingEnabled {
+		if err := validateNovelAIGroupPricing(platform, modelPricing); err != nil {
+			return nil, err
+		}
+	}
 	maxReasoningEffort, err := normalizeMaxReasoningEffortForPlatform(platform, input.MaxReasoningEffort)
 	if err != nil {
 		return nil, infraerrors.Newf(http.StatusBadRequest, "INVALID_MAX_REASONING_EFFORT", "%v", err)
@@ -597,6 +602,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		WeeklyLimitUSD:                  weeklyLimit,
 		MonthlyLimitUSD:                 monthlyLimit,
 		LongContextPricingEnabled:       input.LongContextPricingEnabled,
+		NovelAICustomPricingEnabled:     input.NovelAICustomPricingEnabled,
 		ModelPricing:                    modelPricing,
 		AllowImageGeneration:            allowImageGeneration,
 		AllowBatchImageGeneration:       allowBatchImageGeneration,
@@ -840,6 +846,14 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 			return nil, normalizeErr
 		}
 		group.ModelPricing = modelPricing
+	}
+	if input.NovelAICustomPricingEnabled != nil {
+		group.NovelAICustomPricingEnabled = *input.NovelAICustomPricingEnabled
+	}
+	if group.NovelAICustomPricingEnabled {
+		if err := validateNovelAIGroupPricing(group.Platform, group.ModelPricing); err != nil {
+			return nil, err
+		}
 	}
 
 	// 订阅相关字段

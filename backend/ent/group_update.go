@@ -861,6 +861,20 @@ func (_u *GroupUpdate) SetNillableLongContextPricingEnabled(v *bool) *GroupUpdat
 	return _u
 }
 
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (_u *GroupUpdate) SetNovelaiCustomPricingEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetNovelaiCustomPricingEnabled(v)
+	return _u
+}
+
+// SetNillableNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableNovelaiCustomPricingEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetNovelaiCustomPricingEnabled(*v)
+	}
+	return _u
+}
+
 // SetModelPricing sets the "model_pricing" field.
 func (_u *GroupUpdate) SetModelPricing(v jsontext.Value) *GroupUpdate {
 	_u.mutation.SetModelPricing(v)
@@ -1971,6 +1985,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LongContextPricingEnabled(); ok {
 		_spec.SetField(group.FieldLongContextPricingEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.NovelaiCustomPricingEnabled(); ok {
+		_spec.SetField(group.FieldNovelaiCustomPricingEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ModelPricing(); ok {
 		_spec.SetField(group.FieldModelPricing, field.TypeJSON, value)
@@ -3254,6 +3271,20 @@ func (_u *GroupUpdateOne) SetNillableLongContextPricingEnabled(v *bool) *GroupUp
 	return _u
 }
 
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (_u *GroupUpdateOne) SetNovelaiCustomPricingEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetNovelaiCustomPricingEnabled(v)
+	return _u
+}
+
+// SetNillableNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableNovelaiCustomPricingEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetNovelaiCustomPricingEnabled(*v)
+	}
+	return _u
+}
+
 // SetModelPricing sets the "model_pricing" field.
 func (_u *GroupUpdateOne) SetModelPricing(v jsontext.Value) *GroupUpdateOne {
 	_u.mutation.SetModelPricing(v)
@@ -4394,6 +4425,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.LongContextPricingEnabled(); ok {
 		_spec.SetField(group.FieldLongContextPricingEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.NovelaiCustomPricingEnabled(); ok {
+		_spec.SetField(group.FieldNovelaiCustomPricingEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ModelPricing(); ok {
 		_spec.SetField(group.FieldModelPricing, field.TypeJSON, value)

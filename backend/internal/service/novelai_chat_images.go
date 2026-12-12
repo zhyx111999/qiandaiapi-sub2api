@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -116,10 +117,24 @@ func novelAIChatGeneration(model string, body []byte) (*NovelAIGeneration, int64
 	return g, 1216, 832, nil
 }
 
-func NovelAIChatEstimate(model string, body []byte) (float64, error) {
-	g, w, h, err := novelAIChatGeneration(model, body)
-	if err != nil {
-		return 0, err
+type novelAIChatAdmissionKey struct{}
+
+type novelAIChatAdmission struct {
+	pricing *NovelAIGenerationPricing
+	reserve func(float64) error
+}
+
+// WithNovelAIChatAdmission carries the public model's price card to the point
+// where both the final account mapping and the outbound payload are known.
+func WithNovelAIChatAdmission(ctx context.Context, pricing *NovelAIGenerationPricing, reserve func(float64) error) context.Context {
+	return context.WithValue(ctx, novelAIChatAdmissionKey{}, novelAIChatAdmission{pricing, reserve})
+}
+
+func (g *NovelAIGeneration) reserveChat(ctx context.Context, width, height int64) error {
+	admission, ok := ctx.Value(novelAIChatAdmissionKey{}).(novelAIChatAdmission)
+	if !ok {
+		return nil
 	}
-	return g.Estimate(w, h, 1), nil
+	g.Pricing = admission.pricing
+	return admission.reserve(g.Estimate(width, height, 1))
 }
