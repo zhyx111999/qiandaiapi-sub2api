@@ -323,8 +323,14 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		if err != nil {
 			return err
 		}
-	} else if result.NovelAIGeneration != nil {
-		multiplier = s.NovelAIUserRate(ctx, apiKey)
+	} else if generation := result.NovelAIGeneration; generation != nil {
+		// Only a custom settlement card locks its rate at reservation. Other
+		// groups retain the existing user/group rate resolution at settlement.
+		if quote := generation.Pricing; quote != nil && len(quote.tiers) > 0 {
+			multiplier = quote.Rate
+		} else {
+			multiplier = s.NovelAIUserRate(ctx, apiKey)
+		}
 	} else {
 		// Other protocols preserve their existing rate behavior.
 		multiplier = s.openAIUsageBaseMultiplier(ctx, apiKey, account, user.ID)

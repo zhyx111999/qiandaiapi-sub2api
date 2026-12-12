@@ -130,6 +130,7 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetNillableAudioTtsPricePerMillionChars(groupIn.AudioTTSPricePerMillionChars).
 		SetNillableAudioSttPricePerHour(groupIn.AudioSTTPricePerHour).
 		SetLongContextPricingEnabled(groupIn.LongContextPricingEnabled).
+		SetNovelaiCustomPricingEnabled(groupIn.NovelAICustomPricingEnabled).
 		SetModelPricing(modelPricing).
 		SetDefaultValidityDays(groupIn.DefaultValidityDays).
 		SetClaudeCodeOnly(groupIn.ClaudeCodeOnly).
@@ -369,6 +370,7 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetNillableImageReferencePrice(groupIn.ImageReferencePrice).
 		SetImageReferenceModelPrices(service.NormalizeImageReferenceModelPrices(groupIn.ImageReferenceModelPrices)).
 		SetLongContextPricingEnabled(groupIn.LongContextPricingEnabled).
+		SetNovelaiCustomPricingEnabled(groupIn.NovelAICustomPricingEnabled).
 		SetModelPricing(modelPricing).
 		SetDefaultValidityDays(groupIn.DefaultValidityDays).
 		SetClaudeCodeOnly(groupIn.ClaudeCodeOnly).

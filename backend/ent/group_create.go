@@ -614,6 +614,20 @@ func (_c *GroupCreate) SetNillableLongContextPricingEnabled(v *bool) *GroupCreat
 	return _c
 }
 
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (_c *GroupCreate) SetNovelaiCustomPricingEnabled(v bool) *GroupCreate {
+	_c.mutation.SetNovelaiCustomPricingEnabled(v)
+	return _c
+}
+
+// SetNillableNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableNovelaiCustomPricingEnabled(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetNovelaiCustomPricingEnabled(*v)
+	}
+	return _c
+}
+
 // SetModelPricing sets the "model_pricing" field.
 func (_c *GroupCreate) SetModelPricing(v jsontext.Value) *GroupCreate {
 	_c.mutation.SetModelPricing(v)
@@ -1269,6 +1283,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultLongContextPricingEnabled
 		_c.mutation.SetLongContextPricingEnabled(v)
 	}
+	if _, ok := _c.mutation.NovelaiCustomPricingEnabled(); !ok {
+		v := group.DefaultNovelaiCustomPricingEnabled
+		_c.mutation.SetNovelaiCustomPricingEnabled(v)
+	}
 	if _, ok := _c.mutation.ClaudeCodeOnly(); !ok {
 		v := group.DefaultClaudeCodeOnly
 		_c.mutation.SetClaudeCodeOnly(v)
@@ -1516,6 +1534,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.LongContextPricingEnabled(); !ok {
 		return &ValidationError{Name: "long_context_pricing_enabled", err: errors.New(`ent: missing required field "Group.long_context_pricing_enabled"`)}
+	}
+	if _, ok := _c.mutation.NovelaiCustomPricingEnabled(); !ok {
+		return &ValidationError{Name: "novelai_custom_pricing_enabled", err: errors.New(`ent: missing required field "Group.novelai_custom_pricing_enabled"`)}
 	}
 	if _, ok := _c.mutation.ClaudeCodeOnly(); !ok {
 		return &ValidationError{Name: "claude_code_only", err: errors.New(`ent: missing required field "Group.claude_code_only"`)}
@@ -1821,6 +1842,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LongContextPricingEnabled(); ok {
 		_spec.SetField(group.FieldLongContextPricingEnabled, field.TypeBool, value)
 		_node.LongContextPricingEnabled = value
+	}
+	if value, ok := _c.mutation.NovelaiCustomPricingEnabled(); ok {
+		_spec.SetField(group.FieldNovelaiCustomPricingEnabled, field.TypeBool, value)
+		_node.NovelaiCustomPricingEnabled = value
 	}
 	if value, ok := _c.mutation.ModelPricing(); ok {
 		_spec.SetField(group.FieldModelPricing, field.TypeJSON, value)
@@ -2857,6 +2882,18 @@ func (u *GroupUpsert) SetLongContextPricingEnabled(v bool) *GroupUpsert {
 // UpdateLongContextPricingEnabled sets the "long_context_pricing_enabled" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateLongContextPricingEnabled() *GroupUpsert {
 	u.SetExcluded(group.FieldLongContextPricingEnabled)
+	return u
+}
+
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (u *GroupUpsert) SetNovelaiCustomPricingEnabled(v bool) *GroupUpsert {
+	u.Set(group.FieldNovelaiCustomPricingEnabled, v)
+	return u
+}
+
+// UpdateNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateNovelaiCustomPricingEnabled() *GroupUpsert {
+	u.SetExcluded(group.FieldNovelaiCustomPricingEnabled)
 	return u
 }
 
@@ -4236,6 +4273,20 @@ func (u *GroupUpsertOne) SetLongContextPricingEnabled(v bool) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateLongContextPricingEnabled() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateLongContextPricingEnabled()
+	})
+}
+
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (u *GroupUpsertOne) SetNovelaiCustomPricingEnabled(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetNovelaiCustomPricingEnabled(v)
+	})
+}
+
+// UpdateNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateNovelaiCustomPricingEnabled() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateNovelaiCustomPricingEnabled()
 	})
 }
 
@@ -5857,6 +5908,20 @@ func (u *GroupUpsertBulk) SetLongContextPricingEnabled(v bool) *GroupUpsertBulk 
 func (u *GroupUpsertBulk) UpdateLongContextPricingEnabled() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateLongContextPricingEnabled()
+	})
+}
+
+// SetNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field.
+func (u *GroupUpsertBulk) SetNovelaiCustomPricingEnabled(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetNovelaiCustomPricingEnabled(v)
+	})
+}
+
+// UpdateNovelaiCustomPricingEnabled sets the "novelai_custom_pricing_enabled" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateNovelaiCustomPricingEnabled() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateNovelaiCustomPricingEnabled()
 	})
 }
 

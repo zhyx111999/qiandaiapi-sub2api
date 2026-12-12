@@ -939,8 +939,15 @@
         </div>
 
         <!-- 图片生成计费配置 -->
+        <NovelAIGroupPricing
+          v-if="createForm.platform === 'novelai'"
+          v-model:allow-generation="createForm.allow_image_generation"
+          v-model:enabled="createForm.novelai_custom_pricing_enabled"
+          v-model:entries="createForm.model_pricing"
+          @add="addNovelAIPrice(createForm.model_pricing, $event)"
+        />
         <div
-          v-if="supportsImagePricingPlatform(createForm.platform)"
+          v-else-if="supportsImagePricingPlatform(createForm.platform)"
           class="border-t pt-4"
         >
           <label
@@ -1514,7 +1521,7 @@
         </div>
 
 
-        <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
+        <div v-if="createForm.platform !== 'novelai'" class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.title") }}</h4>
@@ -2649,8 +2656,15 @@
         </div>
 
         <!-- 图片生成计费配置 -->
+        <NovelAIGroupPricing
+          v-if="editForm.platform === 'novelai'"
+          v-model:allow-generation="editForm.allow_image_generation"
+          v-model:enabled="editForm.novelai_custom_pricing_enabled"
+          v-model:entries="editForm.model_pricing"
+          @add="addNovelAIPrice(editForm.model_pricing, $event)"
+        />
         <div
-          v-if="supportsImagePricingPlatform(editForm.platform)"
+          v-else-if="supportsImagePricingPlatform(editForm.platform)"
           class="border-t pt-4"
         >
           <label
@@ -3234,7 +3248,7 @@
         />
 
 
-        <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
+        <div v-if="editForm.platform !== 'novelai'" class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.title") }}</h4>
@@ -4487,6 +4501,7 @@ import type { Column } from "@/components/common/types";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import MiniMaxH3VideoPricing from "./MiniMaxH3VideoPricing.vue";
 import ImageReferencePricing from "./ImageReferencePricing.vue";
+import NovelAIGroupPricing from "./NovelAIGroupPricing.vue";
 import TablePageLayout from "@/components/layout/TablePageLayout.vue";
 import DataTable from "@/components/common/DataTable.vue";
 import Pagination from "@/components/common/Pagination.vue";
@@ -4514,7 +4529,7 @@ import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
-import type { PricingFormEntry } from "@/components/admin/channel/types";
+import type { PricingFormEntry, IntervalFormEntry } from "@/components/admin/channel/types";
 import {
   apiIntervalsToForm,
   createDefaultTimePricingForm,
@@ -4616,6 +4631,10 @@ const emptyGroupPricing = (): PricingFormEntry => ({
 const addGroupPricing = (entries: PricingFormEntry[]) =>
   entries.push(emptyGroupPricing());
 
+function addNovelAIPrice(entries: PricingFormEntry[], tier: IntervalFormEntry) {
+  entries.push({ ...emptyGroupPricing(), billing_mode: "image", intervals: [tier] });
+}
+
 const createToolPrices = ref<DeepseekToolPrices>({});
 const editToolPrices = ref<DeepseekToolPrices>({});
 
@@ -4677,7 +4696,7 @@ const groupPricingToAPI = (
         ? entry.models
         : entry.models.filter((model) => !model.trim().toLowerCase().startsWith("deepseek-tools-")),
     }))
-    .filter((entry) => entry.models.length > 0)
+    .filter((entry) => platform === "novelai" || entry.models.length > 0)
     .map((entry) => ({
       platform: platform === "composite" ? entry.platform || platform : platform,
       models: entry.models,
@@ -5223,6 +5242,7 @@ const createForm = reactive({
   force_openai_ultrafast_oauth_only: false,
   free_openai_fast: false,
   free_openai_ultrafast: false,
+  novelai_custom_pricing_enabled: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
@@ -5601,6 +5621,7 @@ const editForm = reactive({
   force_openai_ultrafast_oauth_only: false,
   free_openai_fast: false,
   free_openai_ultrafast: false,
+  novelai_custom_pricing_enabled: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
@@ -6119,6 +6140,7 @@ const closeCreateModal = () => {
   createForm.force_openai_ultrafast_oauth_only = false;
   createForm.free_openai_fast = false;
   createForm.free_openai_ultrafast = false;
+  createForm.novelai_custom_pricing_enabled = false;
   createForm.model_pricing = [];
   createToolPrices.value = {};
   createForm.web_search_price_per_call = null;
@@ -6272,11 +6294,9 @@ const handleCreateGroup = async () => {
         createForm.platform,
         createForm.free_openai_ultrafast,
       ),
-      model_pricing: groupPricingToAPI(
-        createForm.model_pricing,
-        createForm.platform,
-        createToolPrices.value,
-      ),
+      model_pricing: createForm.platform === "novelai" && !createForm.novelai_custom_pricing_enabled
+        ? undefined
+        : groupPricingToAPI(createForm.model_pricing, createForm.platform, createToolPrices.value),
       daily_limit_usd: normalizeOptionalLimit(
         createForm.daily_limit_usd as number | string | null,
       ),
@@ -6429,6 +6449,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.free_openai_fast = group.free_openai_fast ?? false;
   editForm.free_openai_ultrafast = group.free_openai_ultrafast ?? false;
   const { generic, tools } = splitDeepseekToolPrices(group.platform, group.model_pricing ?? []);
+  editForm.novelai_custom_pricing_enabled = group.novelai_custom_pricing_enabled === true;
   editForm.model_pricing = groupPricingFromAPI(generic);
   editToolPrices.value = tools;
   editForm.allow_image_generation = group.allow_image_generation ?? false;
@@ -6579,6 +6600,7 @@ const closeEditModal = () => {
   editForm.force_openai_ultrafast_oauth_only = false;
   editForm.free_openai_fast = false;
   editForm.free_openai_ultrafast = false;
+  editForm.novelai_custom_pricing_enabled = false;
   editForm.model_pricing = [];
   editToolPrices.value = {};
   editForm.web_search_price_per_call = null;
@@ -6659,11 +6681,9 @@ const handleUpdateGroup = async () => {
         editForm.platform,
         editForm.free_openai_ultrafast,
       ),
-      model_pricing: groupPricingToAPI(
-        editForm.model_pricing,
-        editForm.platform,
-        editToolPrices.value,
-      ),
+      model_pricing: editForm.platform === "novelai" && !editForm.novelai_custom_pricing_enabled
+        ? undefined
+        : groupPricingToAPI(editForm.model_pricing, editForm.platform, editToolPrices.value),
       daily_limit_usd: normalizeOptionalLimit(
         editForm.daily_limit_usd as number | string | null,
       ),
@@ -7098,7 +7118,11 @@ watch(
 
 watch(
   () => createForm.platform,
-  (newVal) => {
+  (newVal, oldVal) => {
+    if (oldVal === "novelai" || newVal === "novelai") {
+      createForm.novelai_custom_pricing_enabled = false;
+      createForm.model_pricing = [];
+    }
     if (!["anthropic", "antigravity"].includes(newVal)) {
       createForm.fallback_group_id_on_invalid_request = null;
     }

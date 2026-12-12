@@ -16,6 +16,16 @@ import type {
   PaginatedResponse
 } from '@/types'
 
+export interface NovelAIFormulaGuide {
+  max_small_pixels: number
+  rows: { model: string; small_usd: number; vibe_usd: number | null; precise_usd: number | null }[]
+}
+
+export async function getNovelAIPricing(): Promise<NovelAIFormulaGuide> {
+  const { data } = await apiClient.get<NovelAIFormulaGuide>('/admin/groups/novelai-pricing')
+  return data
+}
+
 export interface LiveCapability {
   supported: boolean
   reason?: string
@@ -539,6 +549,7 @@ export async function getCapacitySummary(): Promise<
 }
 
 export const groupsAPI = {
+  getNovelAIPricing,
   getAntiDistillation,
   saveAntiDistillation,
   list,

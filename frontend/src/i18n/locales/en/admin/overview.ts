@@ -1196,6 +1196,22 @@ export default {
         managedByRule: 'Managed by {rule} in per-model pricing.',
         conflict: '{rule} overlaps a dedicated tool price. Edit the DeepSeek tool price or narrow the model pattern.'
       },
+      novelaiPricing: {
+        title: 'NovelAI image pricing',
+        formula: 'Formula prices before multipliers',
+        small: '≤ {pixels} pixels',
+        large: 'Larger images',
+        dynamic: 'Dynamic',
+        precise: 'Precise reference',
+        free: 'Free',
+        note: 'Each fully delivered image is billed separately. Reference fees are added before the effective user or group multiplier. Channel prices are for display only.',
+        custom: 'Enable custom NovelAI settlement prices',
+        hint: 'Only the base price of matching images is replaced. Pixel ranges include both ends. Gaps use the formula; enter 0 to waive the base price. Turning this off keeps saved rules.',
+        invalid: 'This card is not a pixel range price. Remove it and add a new one, or disable custom pricing.',
+        add: 'Add model price',
+        remove: 'Remove card',
+        loadError: 'Could not load formula prices. Reopen the group to retry.',
+      },
       modelPricing: {
         title: 'Per-model group pricing',
         description: 'Overrides channel and built-in prices for matching models. Long-context tiers come from official presets — do not enter custom intervals. Use per-request tiers such as realtime, tts, and stt for audio.',

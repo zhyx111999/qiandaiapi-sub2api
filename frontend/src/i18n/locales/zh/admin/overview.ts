@@ -1193,6 +1193,22 @@ export default {
         managedByRule: '由分组逐模型定价中的 {rule} 管理.',
         conflict: '{rule} 与专用工具价格重叠. 请在 DeepSeek 工具价格中修改, 或缩小模型规则范围.'
       },
+      novelaiPricing: {
+        title: 'NovelAI 图片生成计费',
+        formula: '公式基础价（倍率前）',
+        small: '≤ {pixels} 像素',
+        large: '大图',
+        dynamic: '动态计算',
+        precise: '精准参考',
+        free: '免费',
+        note: '按实际交付的完整图片逐张计费。参考图费用另计，再乘用户或分组有效倍率。渠道价卡仅用于展示。',
+        custom: '启用 NovelAI 自定义结算价格',
+        hint: '只替换匹配模型和像素范围的单张基础价。区间包含两端，未匹配时按公式计费；填 0 表示免基础费。关闭后保留已保存的规则。',
+        invalid: '这条旧价卡不是像素区间价。请移除后重新添加，或关闭自定义结算。',
+        add: '添加模型价格',
+        remove: '移除价卡',
+        loadError: '无法读取后台计费公式，请重新打开分组。',
+      },
       modelPricing: {
         title: '分组逐模型定价',
         description: '匹配模型后覆盖渠道和内置价格。长上下文阶梯沿用官方/预设价卡，无需再手填区间。音频可用按次层级配置 realtime、tts、stt。',
