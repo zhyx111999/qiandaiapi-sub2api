@@ -373,10 +373,12 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
-		var imageHold *service.InflightReservation
-		var imageBillingErr error
+		var imageReservation novelAIChatReservation
 		writerSizeBeforeForward := c.Writer.Size()
-		result, err := func() (*service.OpenAIForwardResult, error) {
+		result, err := func() (res *service.OpenAIForwardResult, forwardErr error) {
+			if novelAIPricing != nil {
+				defer func() { imageReservation.finish(c.Request.Context(), res, forwardErr) }()
+			}
 			defer func() {
 				if accountReleaseFunc != nil {
 					accountReleaseFunc()
@@ -390,23 +392,18 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 			if novelAIPricing != nil {
 				forwardCtx = service.WithNovelAIChatAdmission(forwardCtx, novelAIPricing, func(amount float64) error {
-					imageHold, imageBillingErr = h.billingCacheService.ReserveFixedCharge(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, amount)
-					return imageBillingErr
+					return imageReservation.reserve(c.Request.Context(), h, apiKey, subscription, amount)
 				})
 			}
 			return h.gatewayService.ForwardAsChatCompletions(rpmAdmission.forwardContext(forwardCtx, account), c, account, forwardBody, promptCacheKey, "")
 		}()
-		if imageBillingErr != nil {
-			h.novelAIBillingError(c, imageBillingErr, streamStarted)
+		if imageReservation.err != nil {
+			h.novelAIBillingError(c, imageReservation.err, streamStarted)
 			return
 		}
-		if imageHold != nil {
-			if result == nil || result.ImageCount == 0 {
-				imageHold.HandlerDone() // 重试前归还本次预留，不能占用下一账号的额度。
-			} else {
-				c.Request = c.Request.WithContext(service.WithInflightReservation(c.Request.Context(), imageHold))
-				defer imageHold.HandlerDone()
-			}
+		if hold := imageReservation.personal; hold != nil {
+			defer hold.HandlerDone()
+			c.Request = c.Request.WithContext(service.WithInflightReservation(c.Request.Context(), hold))
 		}
 		if service.IsUpstreamModerationDenied(err) {
 			return
