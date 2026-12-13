@@ -1864,6 +1864,7 @@ export interface OpenAIResponsesState {
 }
 
 export interface CreateAccountRequest {
+  initial_status_check?: import('@/features/account-status-check/types').AccountStatusCheckSettings
   provider_id?: number
   provider_key_id?: string
   upstream_channel_id?: number
@@ -2008,6 +2009,7 @@ export interface AdminDataProxy {
 }
 
 export interface AdminDataAccount {
+  initial_status_check?: import('@/features/account-status-check/types').AccountStatusCheckSettings
   name: string
   notes?: string | null
   platform: AccountPlatform
@@ -2039,6 +2041,7 @@ export interface AdminDataImportResult {
 }
 
 export interface CodexSessionImportRequest {
+  initial_status_check?: import('@/features/account-status-check/types').AccountStatusCheckSettings
   initialize_openai_two_fa?: boolean
   /** Skip matching accounts without replacing their credentials or settings. */
   skip_existing?: boolean
@@ -2062,6 +2065,7 @@ export interface CodexSessionImportRequest {
 }
 
 export interface OpenAICodexPATCreateRequest {
+  initial_status_check?: import('@/features/account-status-check/types').AccountStatusCheckSettings
   access_token: string
   name?: string
   notes?: string | null

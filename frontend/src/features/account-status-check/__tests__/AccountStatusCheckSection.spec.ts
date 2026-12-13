@@ -3,6 +3,8 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import Toggle from '@/components/common/Toggle.vue'
 import AccountStatusCheckSection from '../AccountStatusCheckSection.vue'
+import OpenAIAccountOptions from '../OpenAIAccountOptions.vue'
+import { useOpenAIAccountOptions } from '../useOpenAIAccountOptions'
 import { useAccountStatusCheckForm, type AccountStatusCheckForm } from '../useAccountStatusCheckForm'
 import { caps, config, zhI18n } from './fixtures'
 
@@ -55,6 +57,71 @@ beforeEach(() => {
   mocks.get.mockResolvedValue(config())
   mocks.put.mockImplementation(async (id: number, body: object) => config({ account_id: id, ...body }))
   mocks.run.mockResolvedValue({ started: true })
+})
+
+describe('OpenAI 账号配置', () => {
+  function optionsHost() {
+    let options!: ReturnType<typeof useOpenAIAccountOptions>
+    const wrapper = mount(defineComponent({
+      props: { id: Number, enabled: Boolean, closed: Boolean, off: Boolean },
+      setup(props) {
+        options = useOpenAIAccountOptions({
+          open: () => !props.closed, platform: () => 'openai', accountId: () => props.id,
+          defaultEnabled: () => props.enabled,
+          extra: () => props.off ? { openai_astra_video_bridge: false } : undefined
+        })
+        return () => h(OpenAIAccountOptions, { modelValue: options.bridge.value, 'onUpdate:modelValue': (value: boolean) => { options.bridge.value = value } })
+      }
+    }), { global: { plugins: [zhI18n()] } })
+    return { wrapper, options }
+  }
+
+  it('新增账号无需 ID，视频默认开，检测参数取自服务端', async () => {
+    const { wrapper, options } = optionsHost()
+    await flushPromises()
+    expect(mocks.get).not.toHaveBeenCalled()
+    expect(wrapper.find(section).exists()).toBe(true)
+    expect(options.bridge.value).toBe(true)
+    expect(options.status.draft.value?.enabled).toBe(false)
+    await wrapper.setProps({ enabled: true })
+    expect(options.status.draft.value?.model).toBe('gpt-6.3-astra')
+    expect(options.status.draft.value?.enabled).toBe(true)
+    expect(wrapper.find('[data-testid="account-status-check-run"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="astra-video-bridge"]').trigger('click')
+    await wrapper.get(toggle).trigger('click')
+    expect(options.initial({ extra: { tag: 'a' } })).toMatchObject({ extra: { tag: 'a', openai_astra_video_bridge: false }, initial_status_check: { enabled: false } })
+    await wrapper.setProps({ closed: true })
+    expect(options.bridge.value).toBe(true)
+    expect(options.status.draft.value).toBeNull()
+  })
+
+  it('未触碰的导入设置保留原值，切换编辑对象后只读取该对象', async () => {
+    const { wrapper, options } = optionsHost()
+    await flushPromises()
+    const item = { extra: { openai_astra_video_bridge: false } }
+    expect(options.initial(item)).toEqual(item)
+    await wrapper.setProps({ id: 17, off: true })
+    await flushPromises()
+    expect(options.bridge.value).toBe(false)
+    expect(mocks.get).toHaveBeenCalledWith(17)
+    options.bridge.value = false
+    await wrapper.setProps({ id: 18, off: false })
+    expect(options.bridge.value).toBe(true)
+  })
+
+  it('批量只对更新成功的重复账号提交已修改的检测项', async () => {
+    const { options } = optionsHost()
+    await flushPromises()
+    const result = { total: 3, created: 1, updated: 1, failed: 0, skipped: 1, items: [
+      { index: 1, action: 'created' as const, account_id: 1 }, { index: 2, action: 'updated' as const, account_id: 2 }, { index: 3, action: 'skipped' as const, account_id: 3 }
+    ] }
+    await options.applyToUpdated(result)
+    expect(mocks.put).not.toHaveBeenCalled()
+    options.status.draft.value!.enabled = true
+    await options.applyToUpdated(result, options.status.changedSettings())
+    expect(mocks.put).toHaveBeenCalledTimes(1)
+    expect(mocks.put).toHaveBeenCalledWith(2, expect.objectContaining({ enabled: true }))
+  })
 })
 
 describe('状态检测独立编辑区', () => {

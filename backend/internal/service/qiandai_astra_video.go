@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/service/astravideo"
 	"github.com/gin-gonic/gin"
@@ -18,15 +16,19 @@ import (
 
 type astraVideoKey struct{}
 
-// Before account selection only the required protocol is known. The model
-// mapping and account opt-in are checked separately on each forwarding attempt.
-func AstraVideoNeedsResponses(cfg *config.Config, body []byte) bool {
-	return cfg != nil && len(cfg.Gateway.AstraVideoBridgeAccountIDs) != 0 &&
-		gjson.GetBytes(body, `tools.#(type=="video_read").execution`).Str == "client"
+const AstraVideoBridgeExtraKey = "openai_astra_video_bridge"
+
+// Both native and bridged client reads require Responses, never Chat.
+func AstraVideoNeedsResponses(body []byte) bool {
+	return gjson.GetBytes(body, `tools.#(type=="video_read").execution`).Str == "client"
+}
+
+func (a *Account) AstraVideoBridgeEnabled() bool {
+	return a.IsOpenAI() && a.Extra[AstraVideoBridgeExtraKey] != false
 }
 
 func (s *OpenAIGatewayService) prepareAstraVideo(c *gin.Context, a *Account, body []byte) (*astravideo.Bridge, []byte, error) {
-	if !a.IsOpenAI() || !AstraVideoNeedsResponses(s.cfg, body) || !slices.Contains(s.cfg.Gateway.AstraVideoBridgeAccountIDs, a.ID) {
+	if !a.AstraVideoBridgeEnabled() || !AstraVideoNeedsResponses(body) {
 		return nil, body, nil
 	}
 	model := resolveOpenAIAccountUpstreamModelForRequest(a, gjson.GetBytes(body, "model").String(), false)

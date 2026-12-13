@@ -334,7 +334,7 @@ func createAccountRecord(ctx context.Context, client *dbent.Client, account *ser
 		}
 	}
 	if service.AccountStatusCheckAppliesOnCreate(account) {
-		if err := createAccountStatusCheck(ctx, client, created.ID); err != nil {
+		if err := createAccountStatusCheck(ctx, client, created.ID, account.InitialStatusCheck); err != nil {
 			return err
 		}
 	}

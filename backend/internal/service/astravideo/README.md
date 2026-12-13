@@ -1,6 +1,6 @@
 # Astra client video on Responses
 
-This is an **opt-in protocol bridge**, not native provider video. A capable
+This is an **account-level protocol bridge**, not native provider video. A capable
 downstream client uses OpenAI's client video wire format. On selected GPT-6.3
 accounts the provider sees ordinary metadata and read functions. The client
 owns the file, executes the requested reads, and initiates each subsequent turn.
@@ -9,13 +9,13 @@ responses carry `X-Qiandai-Video-Mode: client-function-bridge`.
 
 ## Operators
 
-Set `gateway.astra_video_bridge_account_ids` to the list of eligible account IDs
-in the normal Sub configuration (e.g. `[101, 102]`). The default is `[]`.
-Configure only accounts verified to accept multimodal function results. When
-enabled, client video requires the Responses endpoint capability. Group, key,
+OpenAI accounts default to enabled, including accounts without a saved value.
+Use the account's Astra video switch to disable translation for a native
+provider (`extra.openai_astra_video_bridge: false`). Both native and bridged
+client video require the Responses endpoint capability. Group, key,
 account, model mapping and pricing rules still apply. Each request is accounted
 for normally. The bridge does not select a paid provider or attach a new model.
-An unlisted account gets the original protocol, so avoid mixing in unverified
+An explicitly disabled account gets the original protocol, so avoid mixing in unverified
 providers. `execution: server`, hosted files and audio `file_id` are not
 implemented by this bridge. Inline user `input_audio` uses the existing path.
 

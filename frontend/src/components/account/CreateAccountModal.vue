@@ -3524,6 +3524,8 @@
 
       <AccountAutoBPSSection v-if="autoBPSAvailable" v-model:draft="autoBPS.draft.value" :groups="groups" />
 
+      <OpenAIAccountOptions v-if="form.platform === 'openai'" v-model="openAIOptions.bridge.value" />
+
       <!-- OpenAI 自动透传开关（OAuth/API Key） -->
       <div
         v-if="form.platform === 'openai'"
@@ -4252,6 +4254,7 @@
 
     <!-- Step 2: OAuth Authorization -->
     <div v-else class="space-y-5">
+      <OpenAIAccountOptions v-if="form.platform === 'openai'" v-model="openAIOptions.bridge.value" />
       <OpenAITwoFAImport v-if="isOpenAITwoFA" :import-credential="importTwoFACredential" @busy="twoFABusy = $event" />
       <OAuthAuthorizationFlow
         v-else
@@ -4684,6 +4687,8 @@ import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import GatewayModelSettings from '@/components/account/GatewayModelSettings.vue'
 import AccountAutoBPSSection from '@/components/account/AccountAutoBPSSection.vue'
+import OpenAIAccountOptions from '@/features/account-status-check/OpenAIAccountOptions.vue'
+import { useOpenAIAccountOptions } from '@/features/account-status-check/useOpenAIAccountOptions'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import AccountRpmSettings from '@/components/account/AccountRpmSettings.vue'
@@ -5780,6 +5785,12 @@ const form = reactive({
   expires_at: null as number | null
 })
 
+const openAIOptions = useOpenAIAccountOptions({
+  open: () => props.show,
+  platform: () => form.platform,
+  defaultEnabled: () => form.type === 'oauth' && !['codex_pat', 'agent_identity'].includes(oauthFlowRef.value?.inputMethod ?? '')
+})
+
 // Helper to check if current type needs OAuth flow
 const isOAuthFlow = computed(() => {
   if (form.platform === 'gateway') return false
@@ -6385,6 +6396,7 @@ async function runChannelCreation<T>(kind: string, payload: unknown, operation: 
  return result
 }
 function createAccountWithUpstream(payload: CreateAccountRequest) {
+ if (payload.platform === 'openai') payload = openAIOptions.initial(payload)
  if (providerImportMode.value && payload.type === 'apikey' && providerSelection.value) {
    const credentials = { ...payload.credentials }
    delete credentials.api_key
@@ -6394,14 +6406,20 @@ function createAccountWithUpstream(payload: CreateAccountRequest) {
  const selected = initialChannelId.value > 0 ? { upstream_channel_id: initialChannelId.value, confirm_upstream_channel_binding: initialChannelConfirmed.value } : {}
  return runChannelCreation('account', payload, () => adminAPI.accounts.create({ ...payload, ...selected }), a => [a.id], true)
 }
-function importWithUpstream(payload: UpstreamImportRequest, signal?: AbortSignal) {
- return runChannelCreation('import', payload, () => signal ? adminAPI.accounts.importCodexSession(payload, { signal }) : adminAPI.accounts.importCodexSession(payload), result => {
+async function importWithUpstream(payload: UpstreamImportRequest, signal?: AbortSignal) {
+ payload = openAIOptions.initial(payload)
+ const result = await runChannelCreation('import', payload, () => signal ? adminAPI.accounts.importCodexSession(payload, { signal }) : adminAPI.accounts.importCodexSession(payload), result => {
   const ids = (result.items || []).filter(item => item.action === 'created' && item.account_id).map(item => item.account_id!)
   if (initialChannelId.value && ids.length !== result.created) throw new Error(t('upstreamEntities.createReadbackFailed'))
   return ids
  }, false, signal)
+ await openAIOptions.applyToUpdated(result, payload.initial_status_check)
+ return result
 }
-function createPATWithUpstream(payload: UpstreamPATRequest) { return runChannelCreation('pat', payload, () => adminAPI.accounts.createOpenAICodexPAT(payload), a => [a.id]) }
+function createPATWithUpstream(payload: UpstreamPATRequest) {
+  payload = openAIOptions.initial(payload)
+  return runChannelCreation('pat', payload, () => adminAPI.accounts.createOpenAICodexPAT(payload), a => [a.id])
+}
 function createGrokWithUpstream(payload: Parameters<typeof adminAPI.grok.createFromSSO>[0]) {
  return runChannelCreation('grok', payload, () => adminAPI.grok.createFromSSO(payload), result => result.created.map(item => {
   const id = (item.account as { id?: number } | undefined)?.id

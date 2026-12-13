@@ -27,7 +27,8 @@ type Account struct {
 	InitialAPIKeyDisposition *OAuthAPIKeyDispositionConfig `json:"-"`
 	AuthConnectionID         string
 	AuthConnectionRevision   int64
-	InitialAdmissionPlan     *ScheduledTestPlan `json:"-"`
+	InitialAdmissionPlan     *ScheduledTestPlan       `json:"-"`
+	InitialStatusCheck       *AccountStatusCheckInput `json:"-"`
 	// InitialQualityPlan is internal create-only state, never imported or exported.
 	InitialQualityPlan      *ScheduledTestPlan `json:"-"`
 	ID                      int64

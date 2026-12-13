@@ -456,6 +456,7 @@ const (
 )
 
 type CreateAccountInput struct {
+	InitialStatusCheck       *AccountStatusCheckInput      `json:"-"`
 	InitialProxyIDs          []int64                       `json:"-"` // Server-owned, create-only pool selection.
 	InitialAPIKeyDisposition *OAuthAPIKeyDispositionConfig `json:"-"`
 	ProxyMode                string                        // 受限写入在验权后选择代理。

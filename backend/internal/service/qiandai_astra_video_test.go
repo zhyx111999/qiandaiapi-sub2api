@@ -23,12 +23,11 @@ func TestQiandaiAstraVideoRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := &config.Config{}
 	video := []byte(`{"model":"gpt-6.3-astra","tools":[{"type":"video_read","execution":"client"}],"input":[{"role":"user","content":[{"type":"input_video_reference","execution":"client","video_id":"synth"}]}]}`)
-	require.False(t, AstraVideoNeedsResponses(nil, video))
-	require.False(t, AstraVideoNeedsResponses(cfg, video))
-	cfg.Gateway.AstraVideoBridgeAccountIDs = []int64{5}
-	require.True(t, AstraVideoNeedsResponses(cfg, video))
+	require.True(t, AstraVideoNeedsResponses(video))
+	require.True(t, (&Account{Platform: PlatformOpenAI}).AstraVideoBridgeEnabled())
+	require.False(t, (&Account{Platform: PlatformAnthropic}).AstraVideoBridgeEnabled())
 	for _, raw := range []string{`{"tools":[{"type":"video_read","execution":"server"}]}`, `{"tools":[{"type":"function","name":"video_read"}]}`, `{"input":"video_read"}`} {
-		require.False(t, AstraVideoNeedsResponses(cfg, []byte(raw)))
+		require.False(t, AstraVideoNeedsResponses([]byte(raw)))
 	}
 	resetOpenAIAdvancedSchedulerSettingCacheForTest()
 	a := Account{ID: 5, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true, Concurrency: 1, Extra: map[string]any{"openai_responses_supported": true}}
@@ -41,10 +40,14 @@ func TestQiandaiAstraVideoRoutes(t *testing.T) {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest("POST", "/responses", nil)
 	SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
-	bridge, out, err := svc.prepareAstraVideo(c, &chat, video)
+	before := openAITurnRouteFingerprint(&a)
+	a.Extra[AstraVideoBridgeExtraKey] = false
+	require.NotEqual(t, before, openAITurnRouteFingerprint(&a))
+	bridge, out, err := svc.prepareAstraVideo(c, &a, video)
 	require.NoError(t, err)
 	require.Nil(t, bridge)
 	require.Equal(t, video, out)
+	a.Extra[AstraVideoBridgeExtraKey] = true
 	bridge, _, err = svc.prepareAstraVideo(c, &a, video)
 	require.NoError(t, err)
 	require.NotNil(t, bridge)
@@ -53,7 +56,6 @@ func TestQiandaiAstraVideoRoutes(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, bridge)
 	require.Equal(t, other, out)
-	cfg.Gateway.AstraVideoBridgeAccountIDs = []int64{5, 6}
 	_, _, err = svc.prepareAstraVideo(c, &chat, video)
 	require.ErrorContains(t, err, "Chat-only")
 	MarkOpenAINativeCompactionV2(c)
@@ -72,7 +74,6 @@ func TestQiandaiAstraVideoForward(t *testing.T) {
 				history := []string{msg}
 				a := &Account{ID: 51, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true, Concurrency: 1, Credentials: map[string]any{"access_token": "fixture", "chatgpt_account_id": "fixture"}, Extra: map[string]any{"openai_passthrough": pass}, RateMultiplier: f64p(1)}
 				cfg := &config.Config{}
-				cfg.Gateway.AstraVideoBridgeAccountIDs = []int64{a.ID}
 				quoted, _ := json.Marshal(args)
 				for turn, answer := range []string{`{"type":"function_call","id":"fc_m","call_id":"call_m","status":"completed","name":"qd_video_metadata","arguments":"{\"video_id\":\"clip\"}"}`, `{"type":"function_call","id":"fc_r","call_id":"call_r","status":"completed","name":"qd_video_read","arguments":` + string(quoted) + `}`, `{"type":"message","id":"msg_end","role":"assistant","content":[{"type":"output_text","text":"answer"}]}`} {
 					payload := fmt.Sprintf(`{"model":"gpt-6.3-astra","instructions":"audit","store":false,"stream":%t,"include":["reasoning.encrypted_content"],"tools":[{"type":"video_read","execution":"client"}],"input":[%s]}`, stream, strings.Join(history, ","))

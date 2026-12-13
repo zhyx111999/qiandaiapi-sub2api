@@ -60,7 +60,7 @@ func TestAccountStatusCheckRechecksAfterClaim(t *testing.T) {
 		planRepo: plans, scheduledSvc: NewScheduledTestService(plans, results),
 		accountTestSvc: &AccountTestService{accountRepo: &qualitySupportAccounts{account: a}},
 	}
-	_, plan, err := InitialAccountStatusCheck(a.ID, time.Now())
+	_, plan, err := InitialAccountStatusCheck(a.ID, time.Now(), nil)
 	require.NoError(t, err)
 	plan.ID = 27
 	plans.afterClaim = func() {

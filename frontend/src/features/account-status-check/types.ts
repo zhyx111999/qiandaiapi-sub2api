@@ -3,6 +3,7 @@ export type AccountStatusCheckHistoryEntry = 'normal' | 'degraded' | 'error'
 
 export interface AccountStatusCheckCapabilities {
   defaults: {
+    model: string
     interval_minutes: number
     reasoning_effort: string
     timeout_seconds: number

@@ -141,28 +141,29 @@ func NewAccountHandler(
 
 // CreateAccountRequest represents create account request
 type CreateAccountRequest struct {
-	ProviderID              int64          `json:"provider_id"`
-	ProviderKeyID           string         `json:"provider_key_id"`
-	UpstreamChannelID       int64          `json:"upstream_channel_id"`
-	ConfirmUpstreamChannel  bool           `json:"confirm_upstream_channel_binding"`
-	Name                    string         `json:"name" binding:"required"`
-	Notes                   *string        `json:"notes"`
-	Platform                string         `json:"platform" binding:"required"`
-	Type                    string         `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account gateway"`
-	Credentials             map[string]any `json:"credentials" binding:"required"`
-	Extra                   map[string]any `json:"extra"`
-	ProxyID                 *int64         `json:"proxy_id"`
-	Concurrency             int            `json:"concurrency"`
-	Priority                int            `json:"priority"`
-	RateMultiplier          *float64       `json:"rate_multiplier"`
-	GroupRateMultiplier     *float64       `json:"group_rate_multiplier"`
-	LoadFactor              *int           `json:"load_factor"`
-	GroupIDs                []int64        `json:"group_ids"`
-	ExpiresAt               *int64         `json:"expires_at"`
-	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
-	ProbeEnabled            *bool          `json:"upstream_billing_probe_enabled"`
-	GroupSyncEnabled        *bool          `json:"upstream_billing_group_sync_enabled"`
-	ConfirmMixedChannelRisk *bool          `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
+	InitialStatusCheck      *service.AccountStatusCheckInput `json:"initial_status_check,omitempty"`
+	ProviderID              int64                            `json:"provider_id"`
+	ProviderKeyID           string                           `json:"provider_key_id"`
+	UpstreamChannelID       int64                            `json:"upstream_channel_id"`
+	ConfirmUpstreamChannel  bool                             `json:"confirm_upstream_channel_binding"`
+	Name                    string                           `json:"name" binding:"required"`
+	Notes                   *string                          `json:"notes"`
+	Platform                string                           `json:"platform" binding:"required"`
+	Type                    string                           `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account gateway"`
+	Credentials             map[string]any                   `json:"credentials" binding:"required"`
+	Extra                   map[string]any                   `json:"extra"`
+	ProxyID                 *int64                           `json:"proxy_id"`
+	Concurrency             int                              `json:"concurrency"`
+	Priority                int                              `json:"priority"`
+	RateMultiplier          *float64                         `json:"rate_multiplier"`
+	GroupRateMultiplier     *float64                         `json:"group_rate_multiplier"`
+	LoadFactor              *int                             `json:"load_factor"`
+	GroupIDs                []int64                          `json:"group_ids"`
+	ExpiresAt               *int64                           `json:"expires_at"`
+	AutoPauseOnExpired      *bool                            `json:"auto_pause_on_expired"`
+	ProbeEnabled            *bool                            `json:"upstream_billing_probe_enabled"`
+	GroupSyncEnabled        *bool                            `json:"upstream_billing_group_sync_enabled"`
+	ConfirmMixedChannelRisk *bool                            `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
 }
 
 // UpdateAccountRequest represents update account request
@@ -1207,6 +1208,7 @@ func (h *AccountHandler) Create(c *gin.Context) {
 			ctx = service.WithInitialUpstreamChannel(ctx, req.UpstreamChannelID)
 		}
 		account, execErr := h.adminService.CreateAccount(ctx, &service.CreateAccountInput{
+			InitialStatusCheck:    req.InitialStatusCheck,
 			Name:                  req.Name,
 			Notes:                 req.Notes,
 			Platform:              req.Platform,
@@ -2458,6 +2460,7 @@ func (h *AccountHandler) BatchCreate(c *gin.Context) {
 
 			account, err := h.adminService.CreateAccount(ctx, &service.CreateAccountInput{
 				OAuthImportSource:     service.OAuthImportJSON,
+				InitialStatusCheck:    item.InitialStatusCheck,
 				Name:                  item.Name,
 				Notes:                 item.Notes,
 				Platform:              item.Platform,

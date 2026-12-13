@@ -1,7 +1,8 @@
 export default {
   title: '状态检测',
+  videoBridge: 'Astra 视频兼容桥',
   loading: '正在读取状态检测设置…',
-  enableHint: '启用糖果题状态检测',
+  enableHint: '降智检测（糖果题）',
   inheritedHint: '影子账号只读继承母账号的状态检测设置与结果，不会重复检测。',
   inheritedResult: '只读继承母账号状态',
   checkHint: '定时发送内置糖果题，回答 21 视为正常',

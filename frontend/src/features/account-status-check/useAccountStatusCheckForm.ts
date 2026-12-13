@@ -16,7 +16,8 @@ export interface AccountStatusCheckFormSource {
   platform: () => string | null | undefined
   parentAccountId?: () => number | null | undefined
   /** 编辑弹窗读取已保存账号的配置。 */
-  accountId: () => number | null | undefined
+  accountId?: () => number | null | undefined
+  defaultEnabled?: () => boolean
 }
 
 export type AccountStatusCheckForm = ReturnType<typeof createForm>
@@ -41,7 +42,6 @@ function createForm(source: AccountStatusCheckFormSource) {
   let generation = 0
   let started = false
 
-  // 只在编辑已有账号时设置；观察员不新增编辑权限。
   const applicable = computed(() => !authStore.isObserver && appliesToAccount(source.platform()))
   const visible = computed(() => applicable.value && capabilities.value !== null && !unsupported.value)
   const inheritedFrom = computed(() => saved.value?.inherited_from_account_id ?? source.parentAccountId?.() ?? null)
@@ -67,8 +67,13 @@ function createForm(source: AccountStatusCheckFormSource) {
     started = true
     const run = generation
     const caps = await loadAccountStatusCheckCapabilities()
-    if (run !== generation || !caps || !isAccountId(accountId)) return
+    if (run !== generation || !caps) return
     capabilities.value = caps
+    if (!isAccountId(accountId)) {
+      baseline.value = { ...caps.defaults, enabled: source.defaultEnabled?.() === true, check_enabled: true }
+      draft.value = { ...baseline.value }
+      return
+    }
     loading.value = true
     try {
       const config = await getAccountStatusCheck(accountId)
@@ -87,13 +92,20 @@ function createForm(source: AccountStatusCheckFormSource) {
 
   // 切换账号或关闭弹窗时使旧请求失效；全部 OpenAI 类型共享同一入口。
   watch(
-    () => [source.open(), source.accountId(), applicable.value] as const,
+    () => [source.open(), source.accountId?.(), applicable.value] as const,
     ([open, accountId, isApplicable], previous) => {
-      if (!open || !previous?.[0] || previous[1] !== accountId) clear()
+      if (!open || !isApplicable || !previous?.[0] || previous[1] !== accountId) clear()
       if (open && isApplicable && !started) void initialize(accountId)
     },
     { immediate: true }
   )
+
+  // 授权方式切换只改变未编辑草稿的默认值。
+  if (source.defaultEnabled) watch(source.defaultEnabled, enabled => {
+    if (saved.value || !baseline.value || !draft.value || !sameSettings(draft.value, baseline.value)) return
+    baseline.value = { ...baseline.value, enabled }
+    draft.value = { ...baseline.value }
+  })
 
   /** 数字输入遵循服务端能力边界，不改变服务端调度规则。 */
   function normalizeDraft() {
@@ -105,11 +117,15 @@ function createForm(source: AccountStatusCheckFormSource) {
     return normalizeSettings(draft.value, capabilities.value)
   }
 
+  function changedSettings(): AccountStatusCheckSettings | undefined {
+    const settings = settingsToSave()
+    if (settings && baseline.value && !sameSettings(settings, baseline.value)) return settings
+  }
+
   /** 仅提交变化的检测配置；不读取、不分配、不修改代理。 */
   async function saveEdited(account: Account): Promise<Account> {
-    const settings = settingsToSave()
-    if (account.id !== source.accountId() || !settings || !baseline.value || loading.value || loadError.value) return account
-    if (sameSettings(settings, baseline.value)) return account
+    const settings = changedSettings()
+    if (account.id !== source.accountId?.() || !settings || loading.value || loadError.value) return account
     const run = generation
     try {
       const config = await updateAccountStatusCheck(account.id, settings)
@@ -127,7 +143,7 @@ function createForm(source: AccountStatusCheckFormSource) {
 
   /** 只调用原计划的立即执行接口，不创建第二套检测器或处罚。 */
   async function runNow(): Promise<void> {
-    const accountId = source.accountId()
+    const accountId = source.accountId?.()
     if (!canRunNow.value || running.value || !isAccountId(accountId)) return
     running.value = true
     const run = generation
@@ -157,6 +173,7 @@ function createForm(source: AccountStatusCheckFormSource) {
     visible,
     canRunNow,
     normalizeDraft,
+    changedSettings,
     saveEdited,
     runNow
   }

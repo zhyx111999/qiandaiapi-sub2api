@@ -21,7 +21,7 @@ function normalizeCapabilities(raw: unknown): AccountStatusCheckCapabilities | n
   if (!caps) return null
   const { defaults, limits } = caps
   const efforts = Array.isArray(caps.efforts) ? caps.efforts.filter((effort): effort is string => typeof effort === 'string' && effort !== '') : []
-  if (!defaults || !limits || efforts.length === 0) return null
+  if (!defaults || typeof defaults.model !== 'string' || !limits || efforts.length === 0) return null
   const { interval_min, interval_max, timeout_min, timeout_max } = limits
   if (!isInt(interval_min) || !isInt(interval_max) || !isInt(timeout_min) || !isInt(timeout_max)) return null
   if (interval_min < 1 || interval_min > interval_max || timeout_min < 1 || timeout_min > timeout_max) return null
@@ -29,6 +29,7 @@ function normalizeCapabilities(raw: unknown): AccountStatusCheckCapabilities | n
   if (!within(defaults.interval_minutes, interval_min, interval_max) || !within(defaults.timeout_seconds, timeout_min, timeout_max)) return null
   return {
     defaults: {
+      model: defaults.model,
       interval_minutes: defaults.interval_minutes,
       timeout_seconds: defaults.timeout_seconds,
       disable_on_degraded: defaults.disable_on_degraded === true,

@@ -1901,6 +1901,7 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"astra_model_disabled",
 		"astra_model_blocked_keys",
 		"astra_model_empty_mapping",
+		service.AstraVideoBridgeExtraKey,
 		"openai_passthrough",
 		"openai_oauth_passthrough",
 		"openai_excel_bps",

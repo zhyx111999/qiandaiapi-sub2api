@@ -2152,7 +2152,7 @@
         <ProxySelector v-else v-model="form.proxy_id" :proxies="proxies" />
       </div>
 
-      <AccountStatusCheckSection />
+      <OpenAIAccountOptions v-if="editingAccount.platform === 'openai'" v-model="openAIOptions.bridge.value" />
 
       <UpstreamRequestIdHeaderField
         v-model="upstreamRequestIdHeader"
@@ -4118,8 +4118,8 @@ import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.
 import GatewayModelSettings from '@/components/account/GatewayModelSettings.vue'
 import AccountGroupModelLimits from '@/components/account/AccountGroupModelLimits.vue'
 import AccountAutoBPSSection from '@/components/account/AccountAutoBPSSection.vue'
-import AccountStatusCheckSection from '@/features/account-status-check/AccountStatusCheckSection.vue'
-import { useAccountStatusCheckForm } from '@/features/account-status-check/useAccountStatusCheckForm'
+import OpenAIAccountOptions from '@/features/account-status-check/OpenAIAccountOptions.vue'
+import { useOpenAIAccountOptions } from '@/features/account-status-check/useOpenAIAccountOptions'
 import {
   buildGroupAllowedModelsPayload,
   groupAllowedModelsFromAccount,
@@ -5445,8 +5445,10 @@ const form = reactive({
   expires_at: null as number | null
 })
 
-const accountStatusCheck = useAccountStatusCheckForm({
-  open: () => props.show, platform: () => props.account?.platform, accountId: () => props.account?.id, parentAccountId: () => props.account?.parent_account_id
+const openAIOptions = useOpenAIAccountOptions({
+  open: () => props.show, platform: () => editingAccount.value?.platform,
+  accountId: () => editingAccount.value?.id, parentAccountId: () => editingAccount.value?.parent_account_id,
+  extra: () => editingAccount.value?.extra
 })
 
 const handleUpstreamBillingRateSyncChange = (enabled: boolean) => {
@@ -6857,7 +6859,7 @@ const submitUpdateAccount = async (accountID: number, updatePayload: Record<stri
     updatedAccount = await persistGrokMediaEligibility(accountID, updatedAccount)
     appStore.showSuccess(t('admin.accounts.accountUpdated'))
     if (autoBPSSupported.value) await saveAutoBPSRule(accountID)
-    updatedAccount = await accountStatusCheck.saveEdited(updatedAccount)
+    updatedAccount = await openAIOptions.status.saveEdited(updatedAccount)
     emit('updated', updatedAccount)
     handleClose()
   } catch (error: any) {
@@ -7976,6 +7978,9 @@ const handleSubmit = async () => {
       costExtra.model_whitelist_auto_sync = { enabled: modelWhitelistAutoSync.value }
     } else {
       delete costExtra.model_whitelist_auto_sync
+    }
+    if (editingAccount.value.platform === 'openai' && !authStore.isObserver) {
+      costExtra.openai_astra_video_bridge = openAIOptions.bridge.value
     }
     updatePayload.extra = costExtra
     if (

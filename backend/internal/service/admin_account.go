@@ -559,6 +559,7 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 		InitialProxyIDs:          input.InitialProxyIDs,
 		InitialAPIKeyDisposition: input.InitialAPIKeyDisposition,
 		InitialQualityPlan:       input.InitialQualityPlan,
+		InitialStatusCheck:       input.InitialStatusCheck,
 		InitialAdmissionPlan:     input.InitialAdmissionPlan,
 		Name:                     input.Name,
 		Notes:                    normalizeAccountNotes(input.Notes),

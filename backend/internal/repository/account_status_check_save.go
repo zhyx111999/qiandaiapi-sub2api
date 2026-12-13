@@ -16,15 +16,17 @@ type statusCheckQueryer interface {
 }
 
 // 单个添加、批量导入和带分组创建都在写入账号的事务内调用，失败时不留下孤立计划或未检测的账号。
-func createAccountStatusCheck(ctx context.Context, tx statusCheckQueryer, id int64) error {
-	cfg, plan, err := service.InitialAccountStatusCheck(id, time.Now())
+func createAccountStatusCheck(ctx context.Context, tx statusCheckQueryer, id int64, settings *service.AccountStatusCheckInput) error {
+	cfg, plan, err := service.InitialAccountStatusCheck(id, time.Now(), settings)
 	if err != nil {
 		return err
 	}
-	if err := insertStatusCheckPlan(ctx, tx, plan); err != nil {
-		return err
+	if plan != nil {
+		if err := insertStatusCheckPlan(ctx, tx, plan); err != nil {
+			return err
+		}
+		cfg.PlanID = &plan.ID
 	}
-	cfg.PlanID = &plan.ID
 	return saveStatusCheckConfig(ctx, tx, &cfg)
 }
 

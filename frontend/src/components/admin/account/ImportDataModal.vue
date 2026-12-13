@@ -55,6 +55,8 @@
         />
       </div>
 
+      <OpenAIAccountOptions v-if="openAIAccounts.length" v-model="openAIOptions.bridge.value" />
+
       <div
         v-if="result"
         class="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-dark-700"
@@ -90,7 +92,7 @@
           class="btn btn-primary"
           type="submit"
           form="import-data-form"
-          :disabled="importing"
+          :disabled="importing || !payload"
         >
           {{ importing ? t('admin.accounts.dataImporting') : t('admin.accounts.dataImportButton') }}
         </button>
@@ -100,7 +102,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import OpenAIAccountOptions from '@/features/account-status-check/OpenAIAccountOptions.vue'
+import { useOpenAIAccountOptions } from '@/features/account-status-check/useOpenAIAccountOptions'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { adminAPI } from '@/api/admin'
@@ -136,6 +140,15 @@ watch(() => props.show, async (show) => {
 
 const importing = ref(false)
 const files = ref<File[]>([])
+const payload = shallowRef<AdminDataPayload>()
+const openAIAccounts = computed(() => payload.value?.accounts.filter(item => item.platform === 'openai') ?? [])
+const openAIOptions = useOpenAIAccountOptions({
+  open: () => props.show && openAIAccounts.value.length > 0,
+  platform: () => 'openai',
+  defaultEnabled: () => openAIAccounts.value.every(item => item.type === 'oauth' && !['personalAccessToken', 'agentIdentity'].includes(String(item.credentials?.auth_mode))),
+  extra: () => openAIAccounts.value.length && openAIAccounts.value.every(item => item.extra?.openai_astra_video_bridge === false)
+    ? { openai_astra_video_bridge: false } : undefined
+})
 const dragDepth = ref(0)
 const dragActive = computed(() => dragDepth.value > 0)
 const hasCreatedData = ref(false)
@@ -282,36 +295,41 @@ const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
   }
 }
 
-const handleImport = async () => {
-  if (files.value.length === 0) {
-    appStore.showError(t('admin.accounts.dataImportSelectFile'))
-    return
+watch(files, async (selected, _, onCleanup) => {
+  payload.value = undefined
+  let cancelled = false
+  onCleanup(() => { cancelled = true })
+  const parsedFiles: AdminDataPayload[] = []
+  for (const file of selected) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(await readFileAsText(file))
+    } catch {
+      if (!cancelled) appStore.showError(t('admin.accounts.dataImportParseFailedFile', { name: file.name }))
+      return
+    }
+    if (cancelled) return
+    if (!isValidDataPayload(parsed)) {
+      appStore.showError(t('admin.accounts.dataImportInvalidFile', { name: file.name }))
+      return
+    }
+    parsedFiles.push(parsed)
   }
+  if (parsedFiles.length) payload.value = mergeDataPayloads(parsedFiles)
+})
 
+const handleImport = async () => {
+  if (!payload.value) return
   if (authStore.isObserver && !groupIDs.value.length) {
     appStore.showError(t('admin.users.observerImportHint'))
     return
   }
   importing.value = true
   try {
-    const dataPayloads: AdminDataPayload[] = []
-    for (const sourceFile of files.value) {
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(await readFileAsText(sourceFile))
-      } catch {
-        appStore.showError(
-          t('admin.accounts.dataImportParseFailedFile', { name: sourceFile.name })
-        )
-        return
-      }
-      if (!isValidDataPayload(parsed)) {
-        appStore.showError(t('admin.accounts.dataImportInvalidFile', { name: sourceFile.name }))
-        return
-      }
-      dataPayloads.push(parsed)
+    const dataPayload = {
+      ...payload.value,
+      accounts: payload.value.accounts.map(item => item.platform === 'openai' ? openAIOptions.initial(item) : item)
     }
-    const dataPayload = mergeDataPayloads(dataPayloads)
 
     const res = await adminAPI.accounts.importData({
       data: dataPayload,

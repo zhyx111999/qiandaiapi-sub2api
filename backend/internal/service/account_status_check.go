@@ -88,16 +88,29 @@ func defaultAccountStatusCheckConfig(id int64) AccountStatusCheckConfig {
 	}
 }
 
-// AccountStatusCheckAppliesOnCreate 只为新建的 OpenAI OAuth 母账号建计划；PAT 和 Agent Identity 也使用 OAuth 类型字段。
+// OpenAI 母账号可显式配置；没有提供设置时只为普通 OAuth 母账号默认开启。
 func AccountStatusCheckAppliesOnCreate(a *Account) bool {
-	return a != nil && a.IsOpenAIOAuth() && !a.IsShadow() && !a.IsOpenAIPersonalAccessToken() && !a.IsOpenAIAgentIdentity()
+	if a == nil || !a.IsOpenAI() || a.IsShadow() {
+		return false
+	}
+	return a.InitialStatusCheck != nil || (a.IsOpenAIOAuth() && !a.IsOpenAIPersonalAccessToken() && !a.IsOpenAIAgentIdentity())
 }
 
 // InitialAccountStatusCheck 与手动开启复用同一套参数、糖果题与计划校验。
-func InitialAccountStatusCheck(id int64, now time.Time) (AccountStatusCheckConfig, *ScheduledTestPlan, error) {
+func InitialAccountStatusCheck(id int64, now time.Time, settings *AccountStatusCheckInput) (AccountStatusCheckConfig, *ScheduledTestPlan, error) {
 	cfg := defaultAccountStatusCheckConfig(id)
 	cfg.Enabled = true
+	if settings != nil {
+		var err error
+		cfg, err = settings.merge(cfg)
+		if err != nil {
+			return cfg, nil, err
+		}
+	}
 	plan := accountStatusCheckPlan(&ScheduledTestPlan{AccountID: id}, cfg)
+	if !plan.Enabled {
+		return cfg, nil, nil
+	}
 	next, err := nextPlanRun(plan, now)
 	if err != nil {
 		return cfg, nil, err
@@ -207,6 +220,7 @@ type AccountStatusCheckCapabilities struct {
 	Efforts  []string                   `json:"efforts"`
 }
 type AccountStatusCheckDefaults struct {
+	Model             string `json:"model"`
 	IntervalMinutes   int    `json:"interval_minutes"`
 	ReasoningEffort   string `json:"reasoning_effort"`
 	TimeoutSeconds    int    `json:"timeout_seconds"`
@@ -223,7 +237,7 @@ type AccountStatusCheckLimits struct {
 func AccountStatusCheckCapabilitiesView() AccountStatusCheckCapabilities {
 	cfg := defaultAccountStatusCheckConfig(0)
 	return AccountStatusCheckCapabilities{
-		Defaults: AccountStatusCheckDefaults{cfg.IntervalMinutes, cfg.ReasoningEffort, cfg.TimeoutSeconds, cfg.DisableOnDegraded, cfg.ReopenOnRecovered},
+		Defaults: AccountStatusCheckDefaults{Model: cfg.Model, IntervalMinutes: cfg.IntervalMinutes, ReasoningEffort: cfg.ReasoningEffort, TimeoutSeconds: cfg.TimeoutSeconds, DisableOnDegraded: cfg.DisableOnDegraded, ReopenOnRecovered: cfg.ReopenOnRecovered},
 		Limits:   AccountStatusCheckLimits{1, 1440, 5, 600}, Efforts: slices.Clone(accountStatusCheckEfforts)}
 }
 

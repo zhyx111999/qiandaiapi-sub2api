@@ -183,6 +183,40 @@ func statusCheckOn(t *testing.T, s *AccountStatusCheckService, id int64, model s
 	return view
 }
 
+func TestAccountStatusCheckCreateOptions(t *testing.T) {
+	model, interval := "gpt-6-astra", 12
+	settings := &AccountStatusCheckInput{Enabled: statusCheckBool(true), Model: &model, IntervalMinutes: &interval, DisableOnDegraded: statusCheckBool(false)}
+	a := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey, InitialStatusCheck: settings}
+	require.True(t, AccountStatusCheckAppliesOnCreate(a))
+	a.ParentAccountID = statusCheckID(2)
+	require.False(t, AccountStatusCheckAppliesOnCreate(a))
+	a.ParentAccountID = nil
+	a.Platform = PlatformGemini
+	require.False(t, AccountStatusCheckAppliesOnCreate(a))
+	cfg, plan, err := InitialAccountStatusCheck(42, time.Now(), settings)
+	require.NoError(t, err)
+	require.NotNil(t, plan)
+	require.Equal(t, model, plan.ModelID)
+	require.False(t, cfg.DisableOnDegraded)
+	require.Equal(t, 12, cfg.IntervalMinutes)
+	settings.Enabled = statusCheckBool(false)
+	cfg, plan, err = InitialAccountStatusCheck(42, time.Now(), settings)
+	require.NoError(t, err)
+	require.Nil(t, plan)
+	require.False(t, cfg.Enabled)
+	settings.Enabled = statusCheckBool(true)
+	settings.CheckEnabled = statusCheckBool(false)
+	cfg, plan, err = InitialAccountStatusCheck(42, time.Now(), settings)
+	require.NoError(t, err)
+	require.Nil(t, plan)
+	require.True(t, cfg.Enabled)
+	require.False(t, cfg.CheckEnabled)
+	interval = 0
+	_, _, err = InitialAccountStatusCheck(42, time.Now(), settings)
+	require.Error(t, err)
+	require.Equal(t, accountStatusCheckDefaultModel, AccountStatusCheckCapabilitiesView().Defaults.Model)
+}
+
 func TestAccountStatusCheckOnCreate(t *testing.T) {
 	for _, a := range []*Account{
 		nil,
@@ -197,7 +231,7 @@ func TestAccountStatusCheckOnCreate(t *testing.T) {
 	}
 	require.True(t, AccountStatusCheckAppliesOnCreate(&Account{Platform: PlatformOpenAI, Type: AccountTypeOAuth}))
 	now := time.Date(2026, 12, 12, 10, 1, 0, 0, time.UTC)
-	cfg, plan, err := InitialAccountStatusCheck(42, now)
+	cfg, plan, err := InitialAccountStatusCheck(42, now, nil)
 	require.NoError(t, err)
 	require.Equal(t, int64(42), cfg.AccountID)
 	require.Equal(t, cfg.AccountID, plan.AccountID)
@@ -534,7 +568,7 @@ func TestAccountStatusCheckNewOAuthPolicyCycle(t *testing.T) {
 	ctx := context.Background()
 	a := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Schedulable: true}
 	r.admin.accounts[a.ID] = a
-	cfg, plan, err := InitialAccountStatusCheck(a.ID, time.Now())
+	cfg, plan, err := InitialAccountStatusCheck(a.ID, time.Now(), nil)
 	require.NoError(t, err)
 	require.NoError(t, r.SavePlan(ctx, &cfg, plan))
 	s.followStatusCheck(ctx, plan, statusCheckFailed)
