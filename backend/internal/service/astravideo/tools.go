@@ -108,6 +108,9 @@ func validateRead(args object) error {
 			return fmt.Errorf("unknown video modality")
 		}
 	}
+	if !frames && args["frames"] != nil {
+		return fmt.Errorf("audio-only video reads cannot request frames")
+	}
 	if frames {
 		opts, _ := args["frames"].(object)
 		fps, err := num(opts, "fps")

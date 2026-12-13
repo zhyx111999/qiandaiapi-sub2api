@@ -31,8 +31,15 @@ func (b *Bridge) restoreCall(item object, partial bool) (object, error) {
 	}
 	out := object{"type": kind, "id": prefix + strings.TrimPrefix(id, "fc_"), "call_id": callID, "execution": "client"}
 	status := str(item, "status")
-	if status != "" {
-		out["status"] = status
+	if kind == readCall {
+		switch {
+		case status != "":
+			out["status"] = status
+		case partial:
+			out["status"] = "in_progress"
+		default:
+			out["status"] = "completed"
+		}
 	}
 	if partial || status == "incomplete" || status == "in_progress" {
 		return out, nil

@@ -53,7 +53,7 @@ func (s *stream) translate(raw []byte) ([]byte, error) {
 			return nil, nil
 		}
 		return raw, nil
-	case "response.created", "response.in_progress", "response.completed", "response.done", "response.incomplete":
+	case "response.created", "response.queued", "response.in_progress", "response.completed", "response.done", "response.incomplete", "response.failed":
 		response, ok := event["response"].(object)
 		if !ok {
 			return raw, nil

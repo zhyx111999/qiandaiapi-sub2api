@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/service/astravideo"
 	"github.com/gin-gonic/gin"
@@ -17,15 +18,22 @@ import (
 
 type astraVideoKey struct{}
 
+// Before account selection only the required protocol is known. The model
+// mapping and account opt-in are checked separately on each forwarding attempt.
+func AstraVideoNeedsResponses(cfg *config.Config, body []byte) bool {
+	return cfg != nil && len(cfg.Gateway.AstraVideoBridgeAccountIDs) != 0 &&
+		gjson.GetBytes(body, `tools.#(type=="video_read").execution`).Str == "client"
+}
+
 func (s *OpenAIGatewayService) prepareAstraVideo(c *gin.Context, a *Account, body []byte) (*astravideo.Bridge, []byte, error) {
-	if !a.IsOpenAI() || !slices.Contains(s.cfg.Gateway.AstraVideoBridgeAccountIDs, a.ID) || !gjson.GetBytes(body, `tools.#(type=="video_read")`).Exists() {
+	if !a.IsOpenAI() || !AstraVideoNeedsResponses(s.cfg, body) || !slices.Contains(s.cfg.Gateway.AstraVideoBridgeAccountIDs, a.ID) {
 		return nil, body, nil
 	}
 	model := resolveOpenAIAccountUpstreamModelForRequest(a, gjson.GetBytes(body, "model").String(), false)
 	if openai.GPT63ModelID(model) == "" {
 		return nil, body, nil
 	}
-	if GetOpenAIClientTransport(c) == OpenAIClientTransportWS || isOpenAIResponsesCompactPath(c) {
+	if GetOpenAIClientTransport(c) == OpenAIClientTransportWS || isOpenAIResponsesCompactPath(c) || IsOpenAINativeCompactionV2(c) {
 		return nil, nil, fmt.Errorf("Astra client video bridge requires HTTP POST /responses or /v1/responses")
 	}
 	if shouldForwardOpenAIResponsesViaChatCompletions(a, body) {

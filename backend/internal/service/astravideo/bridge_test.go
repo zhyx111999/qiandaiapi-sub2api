@@ -93,6 +93,43 @@ func TestQiandaiAstraVideoModalities(t *testing.T) {
 	}
 }
 
+func TestQiandaiAstraVideoChoiceAndFailure(t *testing.T) {
+	for _, choice := range []string{`{"type":"video_read"}`, `{"type":"allowed_tools","mode":"auto","tools":[{"type":"function","name":"other"},{"type":"video_read"}]}`} {
+		body := strings.Replace(string(req(reference)), `"input":`, `"tool_choice":`+choice+`,"input":`, 1)
+		data, b, err := Prepare([]byte(body))
+		require.NoError(t, err)
+		translated := gjson.GetBytes(data, "tool_choice")
+		require.Equal(t, "allowed_tools", translated.Get("type").Str)
+		require.Contains(t, translated.Raw, metaName)
+		require.Contains(t, translated.Raw, readName)
+		require.Equal(t, strings.Contains(choice, "other"), strings.Contains(translated.Raw, "other"))
+		event := `data: {"type":"response.failed","response":{"status":"failed","error":{"code":"upstream_error"},"tool_choice":` + translated.Raw + `,"tools":` + gjson.GetBytes(data, "tools").Raw + `}}` + "\n\n"
+		out, err := io.ReadAll(b.Stream(io.NopCloser(strings.NewReader(event))))
+		require.NoError(t, err)
+		require.NotContains(t, string(out), "qd_video_")
+		payload := gjson.ParseBytes(out[len("data: "):])
+		require.Equal(t, "response.failed", payload.Get("type").Str)
+		require.Equal(t, "upstream_error", payload.Get("response.error.code").Str)
+		require.JSONEq(t, choice, payload.Get("response.tool_choice").Raw)
+	}
+}
+
+func TestQiandaiAstraVideoInvalidHistory(t *testing.T) {
+	call := `{"type":"video_read_call","id":"vrc_t","execution":"client","call_id":"call_2","status":"completed",` + readArgs[1:]
+	for _, seq := range [][]string{
+		{reference, call, result, call, result},
+		{reference, strings.Replace(call, "completed", "incomplete", 1), result},
+		{reference, call, strings.Replace(result, "completed", "failed", 1)},
+		{reference, strings.Replace(call, `["frames","audio"]`, `["frames"]`, 1), result},
+		{reference, strings.Replace(call, `["frames","audio"]`, `["audio"]`, 1), result},
+		{reference, call, strings.Replace(result, `"frames":`, `"frames":true,"other":`, 1)},
+		{reference, call, strings.Replace(result, `"start_seconds":0.1`, `"start_seconds":1.75`, 1)},
+	} {
+		_, _, err := Prepare(req(seq...))
+		require.Error(t, err)
+	}
+}
+
 func TestQiandaiAstraVideoEventIntegrity(t *testing.T) {
 	_, b, err := Prepare(req(reference))
 	require.NoError(t, err)

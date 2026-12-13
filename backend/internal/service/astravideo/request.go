@@ -77,29 +77,55 @@ func Prepare(body []byte) ([]byte, *Bridge, error) {
 	}
 	req["tools"] = slices.Replace(tools, index, index+1, b.functions()...)
 	req["store"] = false
-	if choice, ok := req["tool_choice"].(object); ok && str(choice, "type") == "video_read" {
-		b.choice = choice
-		req["tool_choice"] = object{"type": "allowed_tools", "mode": "required", "tools": []any{object{"type": "function", "name": metaName}, object{"type": "function", "name": readName}}}
+	if choice, ok := req["tool_choice"].(object); ok {
+		req["tool_choice"] = b.translateChoice(choice)
 	}
 	data, err := json.Marshal(req)
 	return data, b, err
 }
 
+func (b *Bridge) translateChoice(choice object) object {
+	refs := []any{object{"type": "function", "name": metaName}, object{"type": "function", "name": readName}}
+	switch str(choice, "type") {
+	case "video_read":
+		b.choice = choice
+		return object{"type": "allowed_tools", "mode": "required", "tools": refs}
+	case "allowed_tools":
+		allowed, _ := choice["tools"].([]any)
+		for i, raw := range allowed {
+			tool, _ := raw.(object)
+			if str(tool, "type") == "video_read" {
+				b.choice = choice
+				return object{"type": "allowed_tools", "mode": choice["mode"], "tools": slices.Replace(slices.Clone(allowed), i, i+1, refs...)}
+			}
+		}
+	}
+	return choice
+}
+
 func (b *Bridge) translateHistory(input []any) error {
 	calls := make(map[string]object)
+	pending := 0
 	for i, v := range input {
 		item, _ := v.(object)
 		typ := str(item, "type")
 		id := str(item, "call_id")
+		if status := item["status"]; status != nil && status != "completed" {
+			switch typ {
+			case metaCall, readCall, metaCall + "_output", readCall + "_output":
+				return fmt.Errorf("cannot replay unfinished video item at input[%d]", i)
+			}
+		}
 		switch typ {
 		case metaCall, readCall:
-			if id == "" || calls[id] != nil || str(item, "id") == "" || !slices.Contains(b.videos, str(item, "video_id")) || item["file_id"] != nil {
+			if _, seen := calls[id]; id == "" || seen || str(item, "id") == "" || !slices.Contains(b.videos, str(item, "video_id")) || item["file_id"] != nil {
 				return fmt.Errorf("invalid video call at input[%d]", i)
 			}
 			if str(item, "execution") != "client" && !(typ == readCall && item["execution"] == nil) {
 				return fmt.Errorf("expected client video replay at input[%d]", i)
 			}
 			calls[id] = item
+			pending++
 			args := object{"video_id": item["video_id"]}
 			name, prefix := metaName, "vmc_"
 			if typ == readCall {
@@ -119,8 +145,8 @@ func (b *Bridge) translateHistory(input []any) error {
 			}
 			input[i] = object{"type": "function_call", "name": name, "arguments": string(data), "call_id": id, "id": "fc_" + strings.TrimPrefix(str(item, "id"), prefix), "status": "completed"}
 		case metaCall + "_output", readCall + "_output":
-			call, ok := calls[id]
-			if !ok || typ != str(call, "type")+"_output" || str(item, "execution") != "client" {
+			call := calls[id]
+			if call == nil || typ != str(call, "type")+"_output" || str(item, "execution") != "client" {
 				return fmt.Errorf("unpaired client video output at input[%d]", i)
 			}
 			output, err := videoOutput(call, item["output"])
@@ -128,7 +154,8 @@ func (b *Bridge) translateHistory(input []any) error {
 				return err
 			}
 			input[i] = object{"type": "function_call_output", "call_id": id, "output": output}
-			delete(calls, id)
+			calls[id] = nil
+			pending--
 		default:
 			parts, _ := item["content"].([]any)
 			for j, value := range parts {
@@ -151,7 +178,7 @@ func (b *Bridge) translateHistory(input []any) error {
 			}
 		}
 	}
-	if len(calls) != 0 {
+	if pending != 0 {
 		return fmt.Errorf("missing result for client video call; replay all paired call outputs")
 	}
 	return nil
@@ -173,7 +200,11 @@ func videoOutput(call object, value any) (any, error) {
 		data, err := json.Marshal(output)
 		return string(data), err
 	}
-	frames, _ := output["frames"].([]any)
+	modes := call["modalities"].([]any) // validated on the paired call
+	frames, ok := output["frames"].([]any)
+	if output["frames"] != nil && !ok || len(frames) > 0 && !slices.Contains(modes, any("frames")) {
+		return nil, fmt.Errorf("invalid or unrequested video frames")
+	}
 	parts := make([]any, 0, 2*len(frames)+2)
 	start, _ := num(call, "start_seconds")
 	end, _ := num(call, "end_seconds")
@@ -188,6 +219,9 @@ func videoOutput(call object, value any) (any, error) {
 		parts = append(parts, textPart(fmt.Sprintf("Frame at %v s (source time)", frame["timestamp_seconds"])), object{"type": "input_image", "image_url": frame["image_url"]})
 	}
 	if raw := output["audio"]; raw != nil {
+		if !slices.Contains(modes, any("audio")) {
+			return nil, fmt.Errorf("unrequested video audio")
+		}
 		audio, _ := raw.(object)
 		t, err := num(audio, "start_seconds")
 		if err != nil || t < start || t >= end || str(audio, "audio_url") == "" {

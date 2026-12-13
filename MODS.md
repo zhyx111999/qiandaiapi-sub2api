@@ -10,7 +10,7 @@ GPT-6.3 Astra 默认价卡直接复用上游实现，保持显式目录、别名
 
 OpenAI 目录使用上游原生 `gpt-6.3-astra` 五档推理能力定义；分组、账号及用户权限仍由原生规则判断。
 
-千代 Astra 视频兼容模式（参考 Magpie #10080）：仅对显式配置的账号、HTTP Responses、最终映射到 GPT-6.3 Astra 的 `video_read` 客户端请求生效。独立 `backend/internal/service/astravideo` 将视频引用、元数据及片段调用转给普通函数，在客户端回填中保留帧原始时间戳及同段 `input_audio`，保留帧率、先裁剪后缩放的源坐标、回放压缩参数。由客户端读取文件，模型自行发起多轮查询。网关不解码视频、不自行发起续轮；返回 JSON 或 SSE 使用标准四种视频调用及结果项，成功响应以 `X-Qiandai-Video-Mode: client-function-bridge` 标明兼容实现。未启用账号、原生服务端读取和其他工具保持上游路径。
+千代 Astra 视频兼容模式（参考 Magpie #10080 与 Sub #9386）：启用时 `video_read` 客户端请求复用 Responses 能力选路，排除 Chat-only；仅对指定账号且映射至 GPT-6.3 Astra 的 HTTP Responses 启用函数翻译。独立 `backend/internal/service/astravideo` 双向转换引用、工具选择和四种视频调用/回执项，按 `call_id` 配对，回放保留帧的源时间戳与同段 `input_audio`、帧率、先裁后缩的原片坐标及压缩参数。模型决定多轮读取，客户端解码，网关不自行发起续轮。成功响应以 `X-Qiandai-Video-Mode: client-function-bridge` 标识。关闭配置、服务端读取与非视频请求保留原生路径。
 
 平台目录同时保留 NovelAI 和上游新增平台及协议元数据。API Key 分组选择保留 NovelAI 元数据/原生工具路由，并接入上游视频任务的所属用户及固定分组语义。认证缓存快照版本 40 覆盖子站归属、千代参考图价格、NovelAI 自定义结算开关和每把 Key 的账号白名单。
 
