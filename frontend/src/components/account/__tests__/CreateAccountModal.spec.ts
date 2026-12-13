@@ -122,6 +122,8 @@ import ModelWhitelistSelector from '../ModelWhitelistSelector.vue'
 import { accountsAPI } from '@/api/admin/accounts'
 import BPSProxyRoutingSettings from '../BPSProxyRoutingSettings.vue'
 import OpenAITwoFAImport from '../OpenAITwoFAImport.vue'
+import * as statusCapabilities from '@/features/account-status-check/capabilities'
+import { caps } from '@/features/account-status-check/__tests__/fixtures'
 
 const BaseDialogStub = defineComponent({
   name: 'BaseDialog',
@@ -931,6 +933,25 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
   })
 
   afterEach(() => vi.useRealTimers())
+
+  it('keeps OpenAI options on the first step and applies them to 2FA imports', async ({ onTestFinished }) => {
+    const load = vi.spyOn(statusCapabilities, 'loadAccountStatusCheckCapabilities').mockResolvedValue(caps())
+    onTestFinished(() => load.mockRestore())
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'OpenAI')
+    await wrapper.get('[data-testid="openai-two-fa"]').trigger('click')
+    await wrapper.get('[data-testid="astra-video-bridge"]').trigger('click')
+    await wrapper.get('[data-testid="account-status-check-interval"]').setValue('17')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    expect(wrapper.find('[data-testid="openai-account-options"]').exists()).toBe(false)
+    const importCredential = wrapper.getComponent(OpenAITwoFAImport).props('importCredential')
+    const login = { email: 'fixture@example.invalid', password: 'test', mfa_secret: 'fixture' }
+    await importCredential({ account_id: 'test-workspace' }, login.email, login)
+    expect(importCodexSessionMock).toHaveBeenCalledWith(expect.objectContaining({
+      extra: expect.objectContaining({ openai_astra_video_bridge: false }),
+      initial_status_check: expect.objectContaining({ enabled: true, interval_minutes: 17 }),
+    }))
+  })
 
   it('offers 2FA initial login with optional name and imports through Session deduplication', async () => {
     const wrapper = mountModal()

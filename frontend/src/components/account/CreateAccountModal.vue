@@ -4254,7 +4254,7 @@
 
     <!-- Step 2: OAuth Authorization -->
     <div v-else class="space-y-5">
-      <OpenAIAccountOptions v-if="form.platform === 'openai'" v-model="openAIOptions.bridge.value" />
+      <OpenAIAccountOptions v-if="form.platform === 'openai' && !isOpenAITwoFA" v-model="openAIOptions.bridge.value" />
       <OpenAITwoFAImport v-if="isOpenAITwoFA" :import-credential="importTwoFACredential" @busy="twoFABusy = $event" />
       <OAuthAuthorizationFlow
         v-else
