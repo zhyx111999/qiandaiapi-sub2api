@@ -251,6 +251,14 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 		body = filtered
 	}
+	video, videoBody, videoErr := s.prepareAstraVideo(c, account, body)
+	if videoErr != nil {
+		return nil, rejectGatewayRequest(c, writeResponsesError, videoErr.Error(), videoErr)
+	}
+	if video != nil {
+		body = videoBody
+		ctx = context.WithValue(ctx, astraVideoKey{}, video)
+	}
 	clearGrokResponsesClientToolMapping(c)
 	clearOpenAIResponsesClientToolMapping(c)
 	clearOpenAIResponsesNamespaceNames(c)
@@ -411,6 +419,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	wsDecision = s.getOpenAIWSProtocolResolver().Resolve(account)
 	// HTTP SSE may opt into the native WS pool on ordinary OAuth accounts.
 	wsDecision = s.resolveOpenAIHTTPWSSSEDecision(c, account, body, wsDecision)
+	if video != nil {
+		wsDecision = openAIWSHTTPDecision("astra_client_video_http")
+	}
 	if account.OpenAIRequestProxyEnabled() {
 		wsDecision = openAIWSHTTPDecision("request_proxy_requires_http")
 	}
@@ -421,7 +432,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	}
 	accelerateHTTPSSE := wsDecision.Reason == openAIOAuthWSSSEAccelerationReason
 	var anchorFinish func(*OpenAIForwardResult, error)
-	if !openAIAgentRecoveryBound(ctx) && !account.OpenAIRequestProxyEnabled() {
+	if video == nil && !openAIAgentRecoveryBound(ctx) && !account.OpenAIRequestProxyEnabled() {
 		anchorCtx, finish, anchorErr := s.prepareCodexWSAnchor(ctx, c, account, body)
 		if anchorErr != nil {
 			return nil, anchorErr
@@ -845,7 +856,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			IsCodexCLI:                          isCodexCLI,
 			IsCompact:                           isCompactRequest,
 			SkipDefaultInstructions:             compatMessagesBridge || readableReplay,
-			PreserveToolCallIDs:                 compatMessagesBridge,
+			PreserveToolCallIDs:                 compatMessagesBridge || video != nil,
 			OmitPromotedSystemMessagesFromInput: omitPromotedSystemMessages,
 			ResponsesLite:                       responsesLite,
 		}
@@ -1598,7 +1609,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			stop := s.startOpenAIHeaderWaitKeepalive(c, reqStream)
 			defer stop()
 			nativeHTTPAttempts++
-			return s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+			return s.doResponsesHTTP(ctx, c, upstreamReq, proxyURL, account, reqStream)
 		}()
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		var phaseTimeout *openAIHTTPPhaseTimeout

@@ -1286,6 +1286,8 @@ type GatewayConfig struct {
 	// API key remain outside account credentials.
 	PrismBrowser  GatewayPrismBrowserConfig `mapstructure:"prism_browser"`
 	CodexWSAnchor CodexWSAnchorConfig       `mapstructure:"codex_ws_anchor"`
+	// Opt in only accounts that need function-based client video reads.
+	AstraVideoBridgeAccountIDs []int64 `mapstructure:"astra_video_bridge_account_ids"`
 	// CodexGatewayPin shares qualified source routing cookies with selected targets.
 	// Disabled by default; applies only to ChatGPT HTTP Responses requests.
 	CodexGatewayPin CodexGatewayPinConfig `mapstructure:"codex_gateway_pin"`
@@ -2916,6 +2918,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.codex_gateway_pin.ip_affinity", false)
 	viper.SetDefault("gateway.codex_ws_anchor.enabled", false)
 	viper.SetDefault("gateway.codex_ws_anchor.account_ids", []int64{})
+	viper.SetDefault("gateway.astra_video_bridge_account_ids", []int64{})
 	viper.SetDefault("gateway.codex_gateway_pin.enabled", false)
 	viper.SetDefault("gateway.codex_gateway_pin.source_account_ids", []int64{})
 	viper.SetDefault("gateway.codex_gateway_pin.target_account_ids", []int64{})

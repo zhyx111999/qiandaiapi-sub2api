@@ -437,7 +437,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		resp, err = func() (*http.Response, error) {
 			stop := s.startOpenAIHeaderWaitKeepalive(c, reqStream)
 			defer stop()
-			return s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+			return s.doResponsesHTTP(ctx, c, upstreamReq, proxyURL, account, reqStream)
 		}()
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if err != nil {
