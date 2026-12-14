@@ -47,7 +47,7 @@ func (s *OpenAIOAuthReauthService) configureWorker(cfg *config.Config, info Buil
 			host = cfg.Server.Host
 		}
 	}
-	s.worker = reauthruntime.New(filepath.Join(dir, "credential-worker"), info.Version, "http://"+net.JoinHostPort(host, strconv.Itoa(port)), s.workerToken)
+	s.worker = reauthruntime.New(filepath.Join(dir, "credential-worker"), credentialWorkerReleaseVersion(info.Version), "http://"+net.JoinHostPort(host, strconv.Itoa(port)), s.workerToken)
 }
 
 // WorkerAuthentication verifies the private protocol without exposing the key.

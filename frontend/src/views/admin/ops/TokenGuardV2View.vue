@@ -258,7 +258,7 @@ const { t } = useI18n()
 const encryptionReady = ref(false)
 const emptyStatus = (): TokenGuardV2Status => ({
   accounts: [],
-  probe_interval_seconds: 1800,
+  probe_interval_seconds: 180,
   retry_interval_seconds: 300,
   relogin_cooldown_seconds: 1800,
   fail_streak_threshold: 2
@@ -302,7 +302,7 @@ const draft = reactive<SaveTokenGuardV2Account>(blankDraft())
 const rulesDraft = reactive({
   relogin_backoff_max_minutes: 60,
   relogin_max_failures: 3,
-  probe_interval_minutes: 30,
+  probe_interval_minutes: 3,
   retry_interval_minutes: 5,
   relogin_cooldown_minutes: 30,
   fail_streak_threshold: 2

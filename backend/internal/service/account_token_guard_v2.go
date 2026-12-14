@@ -26,7 +26,7 @@ const (
 	AccountTokenGuardV2ProbeTransient = "transient"
 	accountTokenGuardV2PolicyBlocked  = "upstream request or policy denied (403); automatic re-login blocked"
 
-	AccountTokenGuardV2ProbeInterval   = 30 * time.Minute
+	AccountTokenGuardV2ProbeInterval   = 3 * time.Minute
 	AccountTokenGuardV2RetryInterval   = 5 * time.Minute
 	accountTokenGuardV2LeaseDuration   = 2 * time.Minute
 	accountTokenGuardV2CycleDuration   = 90 * time.Second
