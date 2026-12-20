@@ -167,7 +167,7 @@ func (s *ModelPlazaService) ListGroupsForMode(ctx context.Context, mode string) 
 		if len(models) == 0 {
 			continue
 		}
-		if mode != ModelPlazaModeV2 {
+		if !UsesModelPlazaCatalog(mode) {
 			for j := range models {
 				models[j].OfficialPricing = s.lookupOfficialPricing(ctx, models[j].Name, officialMemo)
 			}

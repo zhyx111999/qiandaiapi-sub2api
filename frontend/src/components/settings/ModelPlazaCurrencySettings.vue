@@ -5,7 +5,7 @@
       <label class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.settings.features.modelPlaza.customerCurrency') }}
         <select v-model="local.customer_currency" class="input mt-1" data-testid="plaza-customer-currency" @change="publish"><option value="USD">USD ($)</option><option value="CNY">CNY (¥)</option></select>
       </label>
-      <label v-if="mode !== 'v2'" class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.settings.features.modelPlaza.officialCurrency') }}
+      <label v-if="!usesPlazaCatalog(mode)" class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.settings.features.modelPlaza.officialCurrency') }}
         <select v-model="local.official_currency" class="input mt-1" data-testid="plaza-official-currency" @change="publish"><option value="USD">USD ($)</option><option value="CNY">CNY (¥)</option></select>
       </label>
     </div>
@@ -16,7 +16,7 @@
         <select v-model="local.wallet_currency" class="input max-w-32" :aria-label="t('admin.settings.features.modelPlaza.walletCurrency')" @change="publish"><option value="USD">USD ($)</option><option value="CNY">CNY (¥)</option></select>
       </div>
     </div>
-    <div v-if="mode !== 'v2'">
+    <div v-if="!usesPlazaCatalog(mode)">
       <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.settings.features.modelPlaza.overrides') }}</p>
       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.features.modelPlaza.overridesHelp') }}</p>
       <div v-for="(rule, index) in rules" :key="rule.id" class="mt-2 flex flex-wrap gap-2">
@@ -34,6 +34,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlazaCurrencySettings } from '@/api/modelPlaza'
+import { usesPlazaCatalog } from '@/utils/modelPlazaMode'
 import type { ModelPlazaMode } from '@/types'
 import { defaultPlazaCurrencySettings, type PlazaCurrency } from '@/utils/plazaCurrency'
 const props = defineProps<{ modelValue?: PlazaCurrencySettings; mode?: ModelPlazaMode }>()
@@ -55,7 +56,7 @@ watch(() => props.modelValue, value => {
 }, { immediate: true })
 watch(() => props.mode, publish)
 function publish() {
-  if (props.mode === 'v2') {
+  if (usesPlazaCatalog(props.mode)) {
     // Hidden V1 drafts must neither validate nor block shared currency edits.
     const { customer_currency, wallet_currency, wallet_unit_value } = local.value
     publishValue({ ...defaultPlazaCurrencySettings(), ...props.modelValue, customer_currency, wallet_currency, wallet_unit_value })

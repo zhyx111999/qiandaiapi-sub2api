@@ -12,6 +12,7 @@ import {
   type VersionInfo,
   type ReleaseInfo
 } from '@/api/admin/system'
+import { defaultModelPlazaMode } from '@/utils/modelPlazaMode'
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
 
 export const useAppStore = defineStore('app', () => {
@@ -374,7 +375,7 @@ export const useAppStore = defineStore('app', () => {
         public_transit_enabled: false,
         public_transit_page_enabled: false,
         model_plaza_enabled: false,
-        model_plaza_mode: 'v1',
+        model_plaza_mode: defaultModelPlazaMode,
         model_plaza_require_auth: false,
         plugin_management_enabled: false,
         support_ticket_enabled: false,

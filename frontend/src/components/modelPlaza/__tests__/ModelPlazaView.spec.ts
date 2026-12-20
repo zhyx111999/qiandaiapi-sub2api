@@ -56,6 +56,7 @@ describe('ModelPlazaView', () => {
     expect(wrapper.getComponent(ModelPlazaContent).props('embedded')).toBe(inApp)
     expect(wrapper.find('nav').exists()).toBe(!inApp)
     expect(wrapper.find('[data-catalog]').exists()).toBe(true)
+    expect(wrapper.getComponent(ModelPlazaContent).props('mode')).toBe('v3')
     app.cachedPublicSettings.model_plaza_mode = 'v1'
     await flushPromises()
     expect(wrapper.find('[data-classic]').exists()).toBe(true)
@@ -72,6 +73,9 @@ describe('ModelPlazaView', () => {
     expect(wrapper.find('script').exists()).toBe(false)
 
     app.cachedPublicSettings.model_plaza_mode = 'v3'
+    await flushPromises()
+    expect(wrapper.get('[data-catalog]').attributes('hybrid')).toBe('true')
+    app.cachedPublicSettings.model_plaza_mode = 'v4'
     await flushPromises()
     expect(wrapper.find('[data-classic]').exists()).toBe(true)
     expect(getModelPlaza).toHaveBeenCalledTimes(1)

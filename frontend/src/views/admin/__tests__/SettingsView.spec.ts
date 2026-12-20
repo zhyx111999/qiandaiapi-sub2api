@@ -1347,11 +1347,12 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(updateSettings.mock.calls[1]?.[0]).toMatchObject({ model_plaza_mode: "v1" });
   });
 
-  it("selects V2 when no model plaza mode was saved", async () => {
+  it("selects V3 when no model plaza mode was saved", async () => {
     getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, model_plaza_enabled: true });
     const wrapper = mountView();
     await flushPromises();
-    expect(wrapper.get('[data-testid="settings-model-plaza-mode-v2"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-testid="settings-model-plaza-mode-v3"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.find('[data-testid="plaza-official-currency"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -1366,7 +1367,7 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(updateSettings.mock.calls[0]?.[0]?.model_plaza_mode).toBeUndefined();
   });
 
-  it("only edits model plaza performance in V2 and preserves the saved preference across V1", async () => {
+  it("edits model plaza performance in V2/V3 and preserves the saved preference across V1", async () => {
     const key = "model_plaza_performance_enabled";
     const selector = "#model-plaza-performance-enabled";
     const v1 = '[data-testid="settings-model-plaza-mode-v1"]';
@@ -1415,12 +1416,12 @@ describe("admin SettingsView payment visible method controls", () => {
     const reloaded = mountView();
     await flushPromises();
     expect(reloaded.find(selector).exists()).toBe(false);
-    await reloaded.get(v2).trigger("click");
+    await reloaded.get('[data-testid="settings-model-plaza-mode-v3"]').trigger("click");
     expect(reloaded.get<HTMLInputElement>(selector).element.checked).toBe(true);
     await reloaded.get(selector).setValue(false);
     await reloaded.get("form").trigger("submit");
     await flushPromises();
-    expect(updateSettings.mock.calls[4]![0]).toHaveProperty(key, false);
+    expect(updateSettings.mock.calls[4]![0]).toMatchObject({ [key]: false, model_plaza_mode: "v3" });
   });
 
   const { modelPlazaCurrency, modelPlazaMode, modelPlazaPerformance } = NEW_FEATURE_NOTICES;

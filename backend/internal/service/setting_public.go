@@ -582,10 +582,17 @@ func (s *SettingService) GetAvailableChannelsRuntime(ctx context.Context) Availa
 	}
 }
 
-// Older installations and unknown stored values keep the original view.
+// V3 changes the NovelAI layout only. It shares V2 pricing, visibility and performance rules.
+func UsesModelPlazaCatalog(mode string) bool {
+	return mode == ModelPlazaModeV2 || mode == ModelPlazaModeV3
+}
+
 func normalizeModelPlazaMode(raw string) string {
-	if raw == "" || raw == ModelPlazaModeV2 {
-		return ModelPlazaModeV2
+	if raw == "" {
+		return ModelPlazaModeV3
+	}
+	if UsesModelPlazaCatalog(raw) {
+		return raw
 	}
 	return ModelPlazaModeV1
 }

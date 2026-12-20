@@ -94,7 +94,7 @@
                   compact class="absolute right-[4.5rem] top-2 z-10"
                 />
                 <NewFeatureBadge
-                  v-if="tab.key === 'features' && form.model_plaza_mode === 'v2'"
+                  v-if="tab.key === 'features' && usesPlazaCatalog(form.model_plaza_mode)"
                   :notice-id="NEW_FEATURE_NOTICES.modelPlazaPerformance"
                   :user-id="authStore.user?.id"
                   compact class="absolute right-[5.5rem] top-2 z-10"
@@ -8000,7 +8000,7 @@
                 class="ml-2 align-middle"
               />
               <NewFeatureBadge
-                v-if="!form.model_plaza_enabled && form.model_plaza_mode === 'v2'"
+                v-if="!form.model_plaza_enabled && usesPlazaCatalog(form.model_plaza_mode)"
                 :notice-id="NEW_FEATURE_NOTICES.modelPlazaPerformance"
                 :user-id="authStore.user?.id"
                 class="ml-2 align-middle"
@@ -8049,7 +8049,7 @@
               </p>
             </fieldset>
 
-            <div v-if="form.model_plaza_enabled && form.model_plaza_mode === 'v2'" id="model-plaza-performance" class="flex items-center justify-between gap-4">
+            <div v-if="form.model_plaza_enabled && usesPlazaCatalog(form.model_plaza_mode)" id="model-plaza-performance" class="flex items-center justify-between gap-4">
               <div>
                 <div class="flex items-center gap-2">
                   <label for="model-plaza-performance-enabled" class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -9975,6 +9975,7 @@
 <script setup lang="ts">
 import ModelPlazaCurrencySettings from '@/components/settings/ModelPlazaCurrencySettings.vue'
 import { defaultPlazaCurrencySettings } from '@/utils/plazaCurrency'
+import { defaultModelPlazaMode, modelPlazaModes, resolveModelPlazaMode, usesPlazaCatalog } from '@/utils/modelPlazaMode'
 import EncryptedHistory409Settings from "@/components/settings/EncryptedHistory409Settings.vue";
 import EncryptedHistory400Settings from "@/components/settings/EncryptedHistory400Settings.vue";
 import { excelBPSImageLimits } from "@/utils/excelBPSImageLimits";
@@ -10823,13 +10824,12 @@ const schedulingThresholdPlatforms = SCHEDULING_THRESHOLD_PLATFORMS;
 // made on the monitor page is not overwritten by this page's older copy.
 let loadedChannelMonitorMode: 'v1' | 'v2' | 'v3' | 'v4' = 'v1'
 const channelMonitorModes = ['v1', 'v2', 'v3', 'v4'] as const
-const modelPlazaModes = ['v1', 'v2'] as const
-let loadedModelPlazaMode: ModelPlazaMode = 'v2'
+let loadedModelPlazaMode: ModelPlazaMode = defaultModelPlazaMode
 let loadedPlazaPerformance = false
 let loadedPlazaCurrency = defaultPlazaCurrencySettings()
 
 function applyModelPlazaSettings(settings: SystemSettings) {
-  loadedModelPlazaMode = !settings.model_plaza_mode || settings.model_plaza_mode === 'v2' ? 'v2' : 'v1'
+  loadedModelPlazaMode = resolveModelPlazaMode(settings.model_plaza_mode)
   form.model_plaza_mode = loadedModelPlazaMode
   loadedPlazaPerformance = settings.model_plaza_performance_enabled === true
   form.model_plaza_performance_enabled = loadedPlazaPerformance
@@ -10838,8 +10838,8 @@ function applyModelPlazaSettings(settings: SystemSettings) {
 
 function plazaCurrencyForSave() {
   const currency = form.model_plaza_currency
-  if (!currency || form.model_plaza_mode !== 'v2') return currency
-  // V2 只编辑实付价。切换前未保存的 V1 官方价草稿不能覆盖已保存的规则。
+  if (!currency || !usesPlazaCatalog(form.model_plaza_mode)) return currency
+  // V2/V3 只编辑实付价。切换前未保存的 V1 官方价草稿不能覆盖已保存的规则。
   const { customer_currency, wallet_currency, wallet_unit_value } = currency
   return { ...loadedPlazaCurrency, customer_currency, wallet_currency, wallet_unit_value }
 }
@@ -11169,7 +11169,7 @@ const form = reactive<SettingsForm>({
   public_transit_page_enabled: false,
   // Model Plaza feature switches + description
   model_plaza_enabled: false,
-  model_plaza_mode: 'v2',
+  model_plaza_mode: defaultModelPlazaMode,
   model_plaza_performance_enabled: false,
   model_plaza_require_auth: false,
   model_plaza_description: '',
@@ -13081,8 +13081,8 @@ async function saveSettings() {
       excel_bps_image_ttl_minutes: form.excel_bps_image_ttl_minutes,
     };
 
-    // Never publish a hidden V2 draft when saving V1 or disabling the plaza.
-    if (form.model_plaza_enabled && form.model_plaza_mode === 'v2' &&
+    // Never publish a hidden performance draft when saving V1 or disabling the plaza.
+    if (form.model_plaza_enabled && usesPlazaCatalog(form.model_plaza_mode) &&
         form.model_plaza_performance_enabled !== loadedPlazaPerformance) {
       payload.model_plaza_performance_enabled = form.model_plaza_performance_enabled;
     }

@@ -168,7 +168,7 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	var restrictPublicGroups bool
 	var userRates map[int64]float64
 	var agentRates map[int64]float64
-	showDefaults := rt.Mode == service.ModelPlazaModeV2
+	showDefaults := service.UsesModelPlazaCatalog(rt.Mode)
 	var deniedModels map[int64][]string
 	if authed {
 		allowedGroups, restrictPublicGroups, err = h.apiKeyService.GetUserGroupVisibility(c.Request.Context(), subject.UserID)
@@ -367,7 +367,7 @@ func visiblePlazaCurrency(rt service.ModelPlazaRuntime, groups []modelPlazaGroup
 	result := settings
 	result.OfficialPlatformCurrencies = map[string]string{}
 	result.OfficialModelCurrencies = map[string]string{}
-	if rt.Mode == service.ModelPlazaModeV2 {
+	if service.UsesModelPlazaCatalog(rt.Mode) {
 		return result
 	}
 	for _, group := range groups {

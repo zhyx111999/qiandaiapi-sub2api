@@ -229,7 +229,7 @@ export interface LoginAgreementDocument {
   content_md: string
 }
 
-export type ModelPlazaMode = 'v1' | 'v2'
+export type ModelPlazaMode = 'v1' | 'v2' | 'v3'
 
 export interface PublicSettings {
  teams_enabled?:boolean
@@ -320,7 +320,7 @@ export interface PublicSettings {
   public_transit_enabled: boolean
   public_transit_page_enabled: boolean
   model_plaza_enabled: boolean
-  /** V1 lists models by group. V2 compares groups by model. Defaults to V1. */
+  /** V1 group tables, V2 model catalog, V3 catalog with grouped NovelAI prices. */
   model_plaza_mode?: ModelPlazaMode
   model_plaza_require_auth: boolean
   plugin_management_enabled: boolean

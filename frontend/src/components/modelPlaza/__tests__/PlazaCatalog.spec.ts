@@ -66,6 +66,66 @@ function render(groups: ModelPlazaGroup[], locale = 'zh') {
 
 const compact = (text: string) => text.replace(/\s+/g, '')
 
+describe('V3 hybrid catalog', () => {
+  const nai = (name: string, price: number): PlazaModel => ({
+    ...model(name, 'image', 'novelai'),
+    image: { tiers: [], novelai: { prices: { '1mp': price }, vibe: true, precise: true, encode: true } }
+  })
+
+  it('renders only matched NAI offers as V1 sections, even in composite groups', async () => {
+    const mixed = group(3, [model('text'), nai('nai-a', 0), nai('nai-b', 0.21)])
+    const wrapper = render([mixed, group(1, [nai('nai-b', 0.04)])])
+    await wrapper.setProps({ hybrid: true })
+    const tables = wrapper.findAll('.nai-price-table')
+    expect(tables).toHaveLength(2)
+    expect(tables[0].text()).toContain('$0.04')
+    expect(tables[1].text()).toContain('$0.00')
+    expect(tables[1].text()).toContain('$0.21')
+    expect(tables[1].findAll('tbody tr')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="novelai-native-tools"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-model-card]')).toHaveLength(1)
+    expect(wrapper.get('[data-model-card]').text()).toContain('text')
+    await wrapper.setProps({ search: 'nai-b' })
+    expect(wrapper.findAll('.nai-price-table tbody tr')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('nai-a')
+    expect(wrapper.find('[data-model-card], .switcher').exists()).toBe(false)
+    await wrapper.findAll('[data-filter="group"]').find(b => b.text().includes('Group 3'))!.trigger('click')
+    expect(wrapper.findAll('.nai-price-table tbody tr')).toHaveLength(1)
+    expect(wrapper.get('.nai-price-table').text()).toContain('$0.21')
+    expect(mixed.models).toHaveLength(3)
+    await wrapper.setProps({ search: 'text' })
+    expect(wrapper.find('.nai-price-table').exists()).toBe(false)
+    expect(wrapper.findAll('[data-model-card]')).toHaveLength(1)
+    await wrapper.setProps({ search: 'not-here' })
+    expect(wrapper.find('[data-testid="novelai-native-tools"], [data-model-card]').exists()).toBe(false)
+    expect(wrapper.text()).toContain(zh.modelPlaza.noSearchResult)
+  })
+
+  it('keeps full NAI groups on the first page without counting them as regular cards', async () => {
+    const models = Array.from({ length: 25 }, (_, i) => model(`m-${i}`))
+    const wrapper = render([group(1, [nai('nai-a', 0), ...models, nai('nai-b', 0.05)])])
+    await wrapper.setProps({ hybrid: true })
+    expect(wrapper.findAll('[data-model-card]')).toHaveLength(24)
+    expect(wrapper.findAll('.nai-price-table tbody tr')).toHaveLength(2)
+    expect(wrapper.getComponent(Pagination).props('total')).toBe(25)
+    wrapper.get('.scroll-mt-20').element.scrollIntoView = vi.fn()
+    wrapper.getComponent(Pagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(wrapper.get('[data-model-card]').text()).toContain('m-24')
+    expect(wrapper.find('.nai-price-table').exists()).toBe(false)
+    await wrapper.get('[data-novelai-filter]').trigger('click')
+    expect(wrapper.find('[data-model-card]').exists()).toBe(false)
+    expect(wrapper.findAll('.nai-price-table tbody tr')).toHaveLength(2)
+    await wrapper.get('[data-novelai-filter]').trigger('click')
+    await wrapper.get('button[aria-label="表格视图"]').trigger('click')
+    expect(wrapper.findAll('.nai-price-table')).toHaveLength(1)
+    expect(wrapper.findAll('table:not(.nai-price-table) tbody tr').some(row => row.text().includes('nai-a'))).toBe(false)
+    await wrapper.setProps({ hybrid: false })
+    expect(wrapper.find('.nai-price-table, [data-novelai-filter]').exists()).toBe(false)
+    expect(wrapper.getComponent(Pagination).props('total')).toBe(27)
+  })
+})
+
 describe('Model Plaza group performance', () => {
   const pricesTab = '[role="tab"][data-plaza-tab="prices"]'
   const statusTab = '[role="tab"][data-plaza-tab="status"]'

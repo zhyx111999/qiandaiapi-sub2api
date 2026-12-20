@@ -34,9 +34,9 @@ func requireModelPlazaMode(t *testing.T, h *SettingHandler, want string) {
 func TestSettingsModelPlazaModeFallback(t *testing.T) {
 	for _, stored := range []map[string]string{{}, {"model_plaza_mode": ""}} {
 		h, _ := newStepUpSwitchTestHandler(t, stored)
-		requireModelPlazaMode(t, h, "v2")
+		requireModelPlazaMode(t, h, "v3")
 	}
-	h, _ := newStepUpSwitchTestHandler(t, map[string]string{"model_plaza_mode": "v3"})
+	h, _ := newStepUpSwitchTestHandler(t, map[string]string{"model_plaza_mode": "v4"})
 	requireModelPlazaMode(t, h, "v1")
 }
 
@@ -46,7 +46,7 @@ func TestSettingsModelPlazaModeRoundTrip(t *testing.T) {
 		"model_plaza_require_auth": "true",
 		"channel_monitor_mode":     "v3",
 	})
-	for _, mode := range []string{"v2", "v1"} {
+	for _, mode := range []string{"v2", "v3", "v1"} {
 		rec := doUpdateSettings(t, h, map[string]any{"model_plaza_mode": mode}, nil)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		require.Equal(t, mode, gjson.Get(rec.Body.String(), "data.model_plaza_mode").String())
@@ -68,7 +68,7 @@ func TestSettingsModelPlazaModeRoundTrip(t *testing.T) {
 
 func TestSettingsModelPlazaModeRejectsInvalidValues(t *testing.T) {
 	h, repo := newStepUpSwitchTestHandler(t, map[string]string{"model_plaza_mode": "v2"})
-	for _, value := range []any{nil, "", "v3", "V2", " v1 ", 2} {
+	for _, value := range []any{nil, "", "v4", "V2", " v1 ", 2} {
 		rec := doUpdateSettings(t, h, map[string]any{"model_plaza_mode": value}, nil)
 		require.Equal(t, http.StatusBadRequest, rec.Code, "value %v", value)
 		require.Nil(t, repo.lastUpdates)

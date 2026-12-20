@@ -348,8 +348,8 @@ func TestModelPlazaHandler_ModePreservesOffersAndSelectsPriceDetails(t *testing.
 		service.NewModelPlazaService(channels, groups, nil, service.NewBillingService(cfg, nil), nil, gateway),
 		nil, service.NewSettingService(settings, cfg), nil,
 	)
-	// New and upgraded sites default to V2. Explicit V1 keeps the reference overrides.
-	for _, step := range []struct{ stored, want string }{{"", "v2"}, {"v2", "v2"}, {"v1", "v1"}, {"unknown", "v1"}} {
+	// Hybrid uses the same filtered price catalog as V2. Only V1 returns reference overrides.
+	for _, step := range []struct{ stored, want string }{{"", "v3"}, {"v2", "v2"}, {"v3", "v3"}, {"v1", "v1"}, {"unknown", "v1"}} {
 		if step.stored != "" {
 			settings.values[service.SettingKeyModelPlazaMode] = step.stored
 		}
@@ -368,7 +368,7 @@ func TestModelPlazaHandler_ModePreservesOffersAndSelectsPriceDetails(t *testing.
 		require.Equal(t, 0.5, data.Get("groups.0.rate_multiplier").Float())
 		model := data.Get("groups.0.models.0")
 		require.Equal(t, 2e-6, model.Get("pricing.input_price").Float())
-		if step.want == "v2" {
+		if step.want == "v2" || step.want == "v3" {
 			require.Equal(t, "token", model.Get("default_pricing.billing_mode").String())
 			require.InDelta(t, 3e-6, model.Get("default_pricing.input_price").Float(), 1e-15)
 			require.False(t, model.Get("default_pricing.models").Exists())

@@ -240,7 +240,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 
 		// Model plaza feature (default disabled; opt-in, public unless require_auth)
 		SettingKeyModelPlazaEnabled:            "false",
-		SettingKeyModelPlazaMode:               ModelPlazaModeV2,
+		SettingKeyModelPlazaMode:               ModelPlazaModeV3,
 		SettingKeyModelPlazaRequireAuth:        "false",
 		SettingKeyModelPlazaPerformanceEnabled: "false",
 		SettingKeyModelPlazaDescription:        "",

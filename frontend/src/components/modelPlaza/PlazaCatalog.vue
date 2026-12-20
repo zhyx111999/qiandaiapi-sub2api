@@ -27,17 +27,27 @@
         <span class="mr-auto tabular-nums" aria-live="polite">
           {{ t('modelPlaza.catalog.results', { count: filtered.length, total: entries.length }) }}
         </span>
-        <select v-model="sort" class="max-w-[7rem] rounded-lg border border-gray-200 bg-white py-2 pl-2 pr-1 text-sm sm:max-w-none sm:pr-8 dark:border-dark-600 dark:bg-dark-800" :aria-label="t('modelPlaza.catalog.sort')">
+        <button
+          v-if="sections.novelAI.length && (sections.catalog.length || filters.platform === 'novelai')"
+          type="button" class="btn btn-secondary btn-sm gap-1.5" data-novelai-filter
+          :aria-pressed="filters.platform === 'novelai'"
+          @click="filters.platform = filters.platform === 'novelai' ? '' : 'novelai'"
+        >
+          <PlatformIcon platform="novelai" />
+          NovelAI · {{ filtered.length - sections.catalog.length }}
+          <Icon v-if="filters.platform === 'novelai'" name="x" size="xs" />
+        </button>
+        <select v-if="showCatalogControls" v-model="sort" class="max-w-[7rem] rounded-lg border border-gray-200 bg-white py-2 pl-2 pr-1 text-sm sm:max-w-none sm:pr-8 dark:border-dark-600 dark:bg-dark-800" :aria-label="t('modelPlaza.catalog.sort')">
           <option value="default">{{ t('modelPlaza.catalog.default') }}</option>
           <option value="name">{{ t('modelPlaza.catalog.byName') }}</option>
           <option value="groups">{{ t('modelPlaza.catalog.byGroups') }}</option>
         </select>
-        <div class="switcher">
+        <div v-if="showCatalogControls" class="switcher">
           <button v-for="choice in units" :key="choice" type="button" :aria-pressed="unit === choice" @click="unit = choice">
             {{ choice }}
           </button>
         </div>
-        <div class="switcher">
+        <div v-if="showCatalogControls" class="switcher">
           <button
             v-for="layout in layouts" :key="layout" type="button"
             :aria-label="t('modelPlaza.catalog.' + layout)" :title="t('modelPlaza.catalog.' + layout)"
@@ -49,17 +59,24 @@
       </div>
 
       <PlazaCatalogResults
-        v-if="filtered.length" :entries="visible" :view="view" :unit="unit"
+        v-if="visible.length" :entries="visible" :view="view" :unit="unit"
         :price-display="priceDisplay" :performance-enabled="performanceEnabled" @open="openDetails"
       />
-      <div v-else class="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-300">
+      <div v-if="!filtered.length" class="rounded-2xl border border-dashed border-gray-300 py-16 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-300">
         <Icon name="search" size="lg" class="mx-auto mb-3" />
         <p>{{ t(entries.length ? 'modelPlaza.noSearchResult' : 'modelPlaza.catalog.empty') }}</p>
         <button v-if="active" type="button" class="reset mt-3" @click="reset">{{ t('common.reset') }}</button>
       </div>
+      <!-- Keep a group's entire V1 table together, independently of the catalog page size. -->
+      <template v-if="page === 1">
+        <PlazaGroupSection
+          v-for="group in sections.novelAI" :key="group.id" class="hybrid-nai"
+          :group="group" price-mode="group" :price-display="priceDisplay"
+        />
+      </template>
       <Pagination
-        v-if="filtered.length > pageSize" class="overflow-x-auto rounded-xl"
-        :page="page" :page-size="pageSize" :total="filtered.length" :show-page-size-selector="false"
+        v-if="sections.catalog.length > pageSize" class="overflow-x-auto rounded-xl"
+        :page="page" :page-size="pageSize" :total="sections.catalog.length" :show-page-size-selector="false"
         @update:page="changePage"
       />
     </div>
@@ -85,12 +102,15 @@ import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { platformLabel } from '@/utils/platformColors'
 import type { PlazaPriceDisplay } from '@/utils/plazaCurrency'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import PlazaGroupSection from './PlazaGroupSection.vue'
+import { splitHybridCatalog } from './plazaHybrid'
 import PlazaCatalogFilters from './PlazaCatalogFilters.vue'
 import PlazaCatalogResults from './PlazaCatalogResults.vue'
 import PlazaModelDetails from './PlazaModelDetails.vue'
 import { offerMode, offerRate, type CatalogEntry, type CatalogFilters } from './plazaCatalog'
 
-const props = defineProps<{ entries: CatalogEntry[]; priceDisplay?: PlazaPriceDisplay; performanceEnabled?: boolean }>()
+const props = defineProps<{ entries: CatalogEntry[]; priceDisplay?: PlazaPriceDisplay; performanceEnabled?: boolean; hybrid?: boolean }>()
 const search = defineModel<string>('search', { required: true })
 const { t } = useI18n()
 const units = ['1K', '1M'] as const
@@ -142,8 +162,12 @@ const filtered = computed(() => {
   return matches
 })
 
-const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-watch(filtered, () => {
+const sections = computed(() => props.hybrid
+  ? splitHybridCatalog(filtered.value)
+  : { catalog: filtered.value, novelAI: [] })
+const showCatalogControls = computed(() => !sections.value.novelAI.length || sections.value.catalog.length > 0)
+const visible = computed(() => sections.value.catalog.slice((page.value - 1) * pageSize, page.value * pageSize))
+watch(sections, () => {
   page.value = 1
   selected.value = null
 })
@@ -156,6 +180,9 @@ function changePage(next: number) {
 </script>
 
 <style scoped>
+/* The catalog sidebar shares the available width with the original V1 table. */
+.hybrid-nai :deep(.nai-price-table) { min-width: 1000px; }
+.hybrid-nai :deep(.nai-price-table col:first-child) { width: 38%; }
 .switcher {
   @apply inline-flex rounded-lg border border-gray-200 bg-gray-100 p-0.5 dark:border-dark-700 dark:bg-dark-900;
 }

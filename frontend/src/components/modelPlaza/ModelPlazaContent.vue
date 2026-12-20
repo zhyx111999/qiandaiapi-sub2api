@@ -66,7 +66,7 @@
       </div>
 
       <PlazaCatalog
-        v-if="isCatalog" v-model:search="searchQuery"
+        v-if="isCatalog" v-model:search="searchQuery" :hybrid="mode === 'v3'"
         :entries="catalog" :price-display="priceDisplay" :performance-enabled="response?.performance_enabled"
       />
       <PlazaFilterBar
@@ -106,6 +106,7 @@ import { vendorOf } from './plazaVendors'
 import { effectiveRate, type PlazaPriceMode } from './plazaRates'
 import { hasPlazaCurrencyRates, type PlazaPriceDisplay } from '@/utils/plazaCurrency'
 import { buildCatalog } from './plazaCatalog'
+import { usesPlazaCatalog } from '@/utils/modelPlazaMode'
 import type { ModelPlazaMode } from '@/types'
 
 const PlazaCatalog = defineAsyncComponent(() => import('./PlazaCatalog.vue'))
@@ -144,7 +145,7 @@ const selectedRate = ref<number | 'all'>('all')
 const searchQuery = ref('')
 const priceMode = ref<PlazaPriceMode>('group')
 
-const isCatalog = computed(() => props.mode === 'v2')
+const isCatalog = computed(() => usesPlazaCatalog(props.mode))
 const populatedGroupCount = computed(() => props.response?.groups.filter(g => g.models.length).length ?? 0)
 const catalog = computed(() => buildCatalog(props.response?.groups ?? []))
 const searchActive = computed(() => searchQuery.value.trim() !== '')

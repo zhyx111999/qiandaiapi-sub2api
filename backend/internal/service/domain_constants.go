@@ -624,10 +624,11 @@ const (
 	// and the header entry is hidden. Defaults to false (opt-in feature).
 	SettingKeyModelPlazaEnabled = "model_plaza_enabled"
 
-	// SettingKeyModelPlazaMode selects the group (v1) or model (v2) view only.
+	// Group tables (v1), model catalog (v2), or catalog with NovelAI tables (v3).
 	SettingKeyModelPlazaMode = "model_plaza_mode"
 	ModelPlazaModeV1         = "v1"
 	ModelPlazaModeV2         = "v2"
+	ModelPlazaModeV3         = "v3"
 
 	// The plaza may publish aggregate performance to its viewers only by explicit opt-in.
 	SettingKeyModelPlazaPerformanceEnabled = "model_plaza_performance_enabled"

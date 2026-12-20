@@ -86,7 +86,7 @@ func TestModelPlazaPerformanceHTTP(t *testing.T) {
 	}
 	checkAvailability(false)
 	values[service.SettingKeyModelPlazaPerformanceEnabled] = "true"
-	// A missing mode now selects V2. Only explicit V1 hides an enabled panel.
+	// The default hybrid view keeps the opt-in catalog performance panel.
 	repo.enabled = true
 	values[service.SettingKeyChannelMonitorEnabled] = "true"
 	checkAvailability(true)

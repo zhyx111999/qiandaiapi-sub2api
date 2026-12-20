@@ -9,7 +9,7 @@ function render() {
  return mount(ModelPlazaCurrencySettings, { props: { modelValue: defaultPlazaCurrencySettings() }, global: { plugins: [createI18n({ legacy:false, locale:'en', missingWarn:false, fallbackWarn:false, messages:{en:{}} })] } })
 }
 describe('admin plaza display policy', () => {
- it('keeps V1 drafts out of V2 validation and preserves the saved official prices', async () => {
+ it.each(['v2', 'v3'] as const)('keeps V1 drafts out of %s validation and preserves the saved official prices', async mode => {
   const wrapper = render()
   const saved: PlazaCurrencySettings = {
     ...defaultPlazaCurrencySettings(),
@@ -19,7 +19,7 @@ describe('admin plaza display policy', () => {
   }
   await wrapper.setProps({ modelValue: saved, mode: 'v1' })
   await wrapper.get('[data-rule-target]').setValue('')
-  await wrapper.setProps({ mode: 'v2' })
+  await wrapper.setProps({ mode })
   expect(wrapper.find('[data-testid="plaza-official-currency"]').exists()).toBe(false)
   expect(wrapper.find('[data-rule-target]').exists()).toBe(false)
   expect(wrapper.find('button').exists()).toBe(false)

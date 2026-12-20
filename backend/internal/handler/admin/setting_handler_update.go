@@ -686,8 +686,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	}
 	if _, skip := omitted[service.SettingKeyModelPlazaMode]; skip {
 		req.ModelPlazaMode = previousSettings.ModelPlazaMode
-	} else if req.ModelPlazaMode != service.ModelPlazaModeV1 && req.ModelPlazaMode != service.ModelPlazaModeV2 {
-		response.BadRequest(c, "model_plaza_mode must be v1 or v2")
+	} else if req.ModelPlazaMode != service.ModelPlazaModeV1 && !service.UsesModelPlazaCatalog(req.ModelPlazaMode) {
+		response.BadRequest(c, "model_plaza_mode must be v1, v2 or v3")
 		return
 	}
 	previousAuthSourceDefaults, err := h.settingService.GetAuthSourceDefaultSettings(c.Request.Context())

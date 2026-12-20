@@ -95,7 +95,7 @@ func TestQiandaiNovelAIPlazaModesShareNativeCard(t *testing.T) {
 	channel := Channel{ID: 1, Name: "nai", Status: StatusActive, GroupIDs: []int64{7}, RestrictModels: true, ModelPricing: []ChannelModelPricing{card}}
 	group := Group{ID: 7, Platform: PlatformNovelAI, RateMultiplier: 2, ImagePrice1K: &override, AllowImageGeneration: true}
 	svc := newPlazaService([]Channel{channel}, []Group{group}, nil)
-	for _, mode := range []string{ModelPlazaModeV1, ModelPlazaModeV2} {
+	for _, mode := range []string{ModelPlazaModeV1, ModelPlazaModeV2, ModelPlazaModeV3} {
 		out, err := svc.ListGroupsForMode(context.Background(), mode)
 		require.NoError(t, err)
 		require.Len(t, out, 1)
