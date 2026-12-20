@@ -56,6 +56,7 @@ import { siteNavLayout } from './siteNavLayout'
  */
 const NAV_GLASS = { scale: 26, aberration: 2 } as const
 const ICONS = {
+  transit: 'M3 12h18M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3c-5 5-5 13 0 18c5-5 5-13 0-18',
   home: 'M5 12H3l9-9 9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6',
   platform:
     'M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1',
@@ -85,6 +86,9 @@ const items = computed(() => [
           icon: ICONS.plaza,
         },
       ]
+    : []),
+  ...(isFeatureFlagEnabled(FeatureFlags.publicTransit)
+    ? [{ key: 'transit' as const, to: '/public/transit', label: t('publicTransit.nav'), icon: ICONS.transit }]
     : []),
 ])
 

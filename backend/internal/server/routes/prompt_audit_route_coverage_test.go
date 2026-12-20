@@ -67,7 +67,7 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 		"/ai/upscale":                "NovelAI upscaling takes an image and no prompt",
 		"/tools/ocr":                 "document OCR on multipart input is not a text-generation prompt",
 		"/tools/asr":                 "speech transcription on multipart input is not a text-generation prompt",
-		"/files":                     "file management has no model prompt",
+		"/files":                     "file management and temporary MP4 staging have no model prompt",
 	}
 
 	unclassified := make([]string, 0)

@@ -104,7 +104,7 @@ describe('home → original Sub2API model plaza', () => {
     await flushPromises()
     expect(wrapper.findComponent(ModelPlazaView).exists()).toBe(true)
     expect(getModelPlaza).toHaveBeenCalledOnce()
-    expect(wrapper.text()).toContain('modelPlaza.empty')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('modelPlaza.catalog.empty'))
   })
 
   it('keeps the model plaza as the return URL when an anonymous visitor signs in', async () => {

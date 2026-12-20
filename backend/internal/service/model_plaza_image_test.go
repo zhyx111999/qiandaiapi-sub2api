@@ -81,6 +81,32 @@ func TestListGroups_MarksImageModels(t *testing.T) {
 	require.Equal(t, map[string]float64{"precise-reference": 0.05}, nai.NovelAI.Prices)
 }
 
+func TestQiandaiNovelAIPlazaModesShareNativeCard(t *testing.T) {
+	zero, tier, override := 0.0, 0.04, 8.88
+	card := ChannelModelPricing{
+		Platform: PlatformNovelAI, BillingMode: BillingModeImage,
+		Models: []string{"nai-diffusion-5-full"},
+		Intervals: []PricingInterval{
+			{TierLabel: "1MP", PerRequestPrice: &zero},
+			{TierLabel: "2MP", PerRequestPrice: &tier},
+			{TierLabel: "precise-reference", PerRequestPrice: &override},
+		},
+	}
+	channel := Channel{ID: 1, Name: "nai", Status: StatusActive, GroupIDs: []int64{7}, RestrictModels: true, ModelPricing: []ChannelModelPricing{card}}
+	group := Group{ID: 7, Platform: PlatformNovelAI, RateMultiplier: 2, ImagePrice1K: &override, AllowImageGeneration: true}
+	svc := newPlazaService([]Channel{channel}, []Group{group}, nil)
+	for _, mode := range []string{ModelPlazaModeV1, ModelPlazaModeV2} {
+		out, err := svc.ListGroupsForMode(context.Background(), mode)
+		require.NoError(t, err)
+		require.Len(t, out, 1)
+		require.Len(t, out[0].Models, 1)
+		m := out[0].Models[0]
+		require.NotNil(t, m.Image)
+		require.NotNil(t, m.Image.NovelAI)
+		require.Equal(t, map[string]float64{"1mp": 0, "2mp": 0.04, "precise-reference": 0.05}, m.Image.NovelAI.Prices)
+	}
+}
+
 func TestNovelAIPlazaReferenceTariffs(t *testing.T) {
 	stale := 8.88
 	card := &ChannelModelPricing{Intervals: []PricingInterval{

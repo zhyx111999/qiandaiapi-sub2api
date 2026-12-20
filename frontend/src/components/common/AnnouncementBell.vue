@@ -356,7 +356,6 @@ import '@/styles/announcement-markdown.css'
 
 /** In the console top bar the glass capsule can rest on the bell (`capsuleOn`); it reads `trigger`. */
 const triggerRef = ref<HTMLButtonElement | null>(null)
-defineExpose({ trigger: triggerRef })
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -410,6 +409,8 @@ function openDetail(announcement: UserAnnouncement) {
     markAsRead(announcement.id)
   }
 }
+
+defineExpose({ trigger: triggerRef, openDetail })
 
 function closeDetail() {
   detailModalOpen.value = false

@@ -180,7 +180,7 @@ func TestAccountStatusCheckRoutesFollowTheContract(t *testing.T) {
 
 	code, reply := env.call(t, http.MethodGet, base+"/capabilities", "")
 	require.Equal(t, http.StatusOK, code)
-	require.JSONEq(t, `{"defaults":{"interval_minutes":5,"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":true,"reopen_on_recovered":true},
+	require.JSONEq(t, `{"defaults":{"model":"gpt-6.3-astra","interval_minutes":5,"reasoning_effort":"low","timeout_seconds":600,"disable_on_degraded":true,"reopen_on_recovered":true},
 		"limits":{"interval_min":1,"interval_max":1440,"timeout_min":5,"timeout_max":600},"efforts":["none","low","medium","high","xhigh"]}`, string(reply.Data))
 
 	code, reply = env.call(t, http.MethodGet, base+"/accounts/1", "")

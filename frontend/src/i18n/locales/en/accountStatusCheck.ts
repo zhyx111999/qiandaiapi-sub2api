@@ -1,6 +1,6 @@
 export default {
   title: 'Status check',
-  videoBridge: 'Astra video compatibility bridge',
+  videoBridge: 'Astra video compatibility bridge (client, on by default)',
   loading: 'Loading status check settings…',
   enableHint: 'Enable candy-question status checks',
   inheritedHint: 'Shadow accounts read their parent status settings and results; they are not checked separately.',

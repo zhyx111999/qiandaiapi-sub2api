@@ -10,8 +10,8 @@ const { authStore, appStore, flags } = vi.hoisted(() => ({
 }))
 vi.mock('@/stores', () => ({ useAuthStore: () => authStore, useAppStore: () => appStore }))
 vi.mock('@/utils/featureFlags', () => ({
-  FeatureFlags: { modelPlaza: 'modelPlaza' },
-  isFeatureFlagEnabled: () => flags.plaza,
+  FeatureFlags: { modelPlaza: 'modelPlaza', publicTransit: 'publicTransit' },
+  isFeatureFlagEnabled: (flag: string) => flag === 'modelPlaza' && flags.plaza,
 }))
 vi.mock('vue-i18n', async (original) => ({
   ...(await original<typeof import('vue-i18n')>()),

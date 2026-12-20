@@ -13,7 +13,7 @@
           :peak-start="group.peak_start"
           :peak-end="group.peak_end"
           :peak-rate-multiplier="group.peak_rate_multiplier"
-          always-show-rate
+          :show-rate="!statusOnly" always-show-rate
         />
         <span v-if="group.is_exclusive" class="plaza-chip">
           <Icon name="shield" size="xs" class="h-3 w-3" />
@@ -22,39 +22,59 @@
         <span v-if="group.subscription_type === 'subscription'" class="plaza-chip">
           {{ t('modelPlaza.badges.subscription') }}
         </span>
+        <button
+          v-if="statusOnly" type="button" data-plaza-performance :aria-expanded="showPerformance"
+          class="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-500/10"
+          @click="showPerformance = !showPerformance"
+        >
+          {{ t(showPerformance ? 'modelPlaza.performance.collapse' : 'modelPlaza.performance.expand') }}
+          <span class="sr-only">{{ group.name }}</span>
+          <Icon :name="showPerformance ? 'chevronUp' : 'chevronDown'" size="xs" />
+        </button>
       </div>
-      <p v-if="group.description" class="mt-2 text-[13px] text-gray-500 dark:text-dark-400">{{ group.description }}</p>
-      <p v-if="peakNote" class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+      <p v-if="!statusOnly && group.description" class="mt-2 text-[13px] text-gray-500 dark:text-dark-400">{{ group.description }}</p>
+      <p v-if="!statusOnly && peakNote" class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
         <Icon name="clock" size="xs" class="h-3 w-3" />
         {{ peakNote }}
       </p>
-      <p v-if="longContextNote" class="mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-dark-400">
+      <p v-if="!statusOnly && longContextNote" class="mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-dark-400">
         <Icon name="infoCircle" size="xs" class="h-3 w-3" />
         {{ longContextNote }}
       </p>
     </header>
 
-    <!-- 每种定价方式一张表，各用对应的列 -->
-    <template v-for="bucket in buckets" :key="bucket.kind">
-      <PlazaModelPricingTable
-        v-if="bucket.kind === 'token'"
-        :models="bucket.models"
-        :group="group"
-        :price-mode="priceMode"
-        :price-display="priceDisplay"
-        :peak-window="peakWindow"
-      />
-      <PlazaMediaPricingTable v-else :models="bucket.models" :kind="bucket.kind" :group="group" :price-mode="priceMode" :price-display="priceDisplay" />
+    <template v-if="statusOnly">
+      <PlazaPerformancePanel v-if="showPerformance" :group-id="group.id" :model="group.models[0]" />
     </template>
-    <PlazaNovelAIAddonPricing v-if="naiModels.length" :models="naiModels" :price-display="priceDisplay" :native-tools="group.novelai_native_tools" />
-    <p v-if="!buckets.length && !naiModels.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
-      {{ t('modelPlaza.detail.noModels') }}
-    </p>
+    <template v-else>
+      <!-- 每种定价方式一张表，各用对应的列 -->
+      <template v-for="bucket in buckets" :key="bucket.kind">
+        <PlazaModelPricingTable
+          v-if="bucket.kind === 'token'"
+          :models="bucket.models"
+          :group="group"
+          :price-mode="priceMode"
+          :price-display="priceDisplay"
+          :peak-window="peakWindow"
+        />
+        <PlazaMediaPricingTable v-else :models="bucket.models" :kind="bucket.kind" :group="group" :price-mode="priceMode" :price-display="priceDisplay" />
+      </template>
+      <PlazaNovelAIAddonPricing v-if="naiModels.length" :models="naiModels" :price-display="priceDisplay" :native-tools="group.novelai_native_tools" />
+      <p v-if="!buckets.length && !naiModels.length" class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
+        {{ t('modelPlaza.detail.noModels') }}
+      </p>
+    </template>
   </section>
 </template>
 
+<script lang="ts">
+import { defineAsyncComponent } from 'vue'
+
+const PlazaPerformancePanel = defineAsyncComponent(() => import('./PlazaPerformancePanel.vue'))
+</script>
+
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -69,7 +89,9 @@ import { useAppStore } from '@/stores/app'
 import { partitionByPriceKind } from './plazaPriceKind'
 import type { PlazaPriceMode } from './plazaRates'
 
+const showPerformance = ref(true)
 const props = defineProps<{
+  statusOnly?: boolean
   group: ModelPlazaGroup
   priceMode: PlazaPriceMode
   priceDisplay?: PlazaPriceDisplay

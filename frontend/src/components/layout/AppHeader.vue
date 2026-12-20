@@ -21,12 +21,26 @@
         </div>
       </div>
 
+      <AnnouncementTicker v-if="user" @open="bellRef?.openDetail($event)" />
+
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
       <div ref="toolbarRef" class="console-toolbar flex shrink-0 items-center gap-1 sm:gap-3" v-on="capsule.on">
         <span ref="toolbarGlassRef" v-liquid-glass="TOOLBAR_GLASS" class="console-toolbar-glass" aria-hidden="true"></span>
         <GlassCapsule :capsule="capsule" />
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user" ref="bellRef" :capsule-on="capsule.state.at === 'bell'" />
+        <!-- Public data shortcut: keep this discoverable without adding another
+             primary navigation item to the admin sidebar. -->
+        <router-link
+          v-if="authStore.isAdmin"
+          to="/admin/public-transit"
+          class="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white sm:flex"
+        >
+          <Icon name="globe" size="sm" />
+          <span class="hidden sm:inline">{{ t('publicTransit.nav') }}</span>
+        </router-link>
+        <NewFeatureBadge v-if="authStore.isAdmin" class="hidden sm:inline-flex" :notice-id="NEW_FEATURE_NOTICES.publicTransit" :user-id="authStore.user?.id" />
+
 
         <!-- Docs Link -->
         <a
@@ -73,7 +87,7 @@
               d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
             />
           </svg>
-          <span class="text-sm font-semibold text-primary-700 dark:text-primary-300">
+          <span class="text-sm font-semibold text-primary-700 dark:text-primary-300" data-testid="header-balance">
             {{ formatHeaderMoney(availableBalance) }}
           </span>
           <span
@@ -184,6 +198,11 @@
                   {{ t('nav.apiKeys') }}
                 </router-link>
 
+                <div v-if="yesterdaySiteRank" class="dropdown-item" data-testid="yesterday-site-rank">
+                  <Icon name="trophy" size="sm" aria-hidden="true" />
+                  <span>{{ t('common.yesterdaySiteRank', { rank: yesterdaySiteRank.rank }) }}</span>
+                </div>
+
                 <a
                   v-if="authStore.isAdmin"
                   href="https://github.com/Wei-Shaw/sub2api"
@@ -280,6 +299,7 @@ import { useAdminSettingsStore } from '@/stores/adminSettings'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
+import AnnouncementTicker from '@/components/common/AnnouncementTicker.vue'
 import NewFeatureBadge from '@/components/common/NewFeatureBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { vLiquidGlass } from '@/components/common/liquidGlass'
@@ -288,6 +308,7 @@ import { useLightRim } from './consoleLight'
 import GlassCapsule from './glassCapsule/GlassCapsule.vue'
 import { useGlassCapsule } from './glassCapsule/useGlassCapsule'
 import { siteNavLayout } from './siteNav/siteNavLayout'
+import { useCustomerSummary } from '@/composables/useCustomerSummary'
 import { useClipboard } from '@/composables/useClipboard'
 import { NEW_FEATURE_NOTICES } from '@/constants/newFeatureNotices'
 import { sanitizeUrl } from '@/utils/url'
@@ -305,8 +326,18 @@ const adminSettingsStore = useAdminSettingsStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard } = useClipboard()
 
-const user = computed(() => authStore.user)
 const dropdownOpen = ref(false)
+// Share the dashboard and billing snapshot so opening the menu never starts a ranking query.
+const { stats: customerSummary, refresh: refreshCustomerSummary } = useCustomerSummary()
+const beijingCalendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' })
+const yesterdaySiteRank = computed(() => {
+  const entry = customerSummary.value?.yesterday_site_rank
+  if (!dropdownOpen.value || !entry || !Number.isSafeInteger(entry.rank) || entry.rank <= 0) return null
+  const parts = beijingCalendar.formatToParts(Date.now() - 86_400_000)
+  const part = (type: string) => parts.find(p => p.type === type)?.value
+  return entry.day === `${part('year')}-${part('month')}-${part('day')}` ? entry : null
+})
+const user = computed(() => authStore.user)
 const dropdownRef = ref<HTMLElement | null>(null)
 
 /*
@@ -468,6 +499,9 @@ onMounted(() => {
     toolbarObserver.observe(toolbarRef.value)
   }
   publishToolbar()
+  if (user.value && !authStore.isAdmin && !authStore.isSimpleMode && !appStore.backendModeEnabled) {
+    void refreshCustomerSummary()
+  }
 })
 
 onBeforeUnmount(() => {
