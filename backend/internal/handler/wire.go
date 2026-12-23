@@ -119,6 +119,14 @@ func ProvideAdminHandlers(
 	}
 }
 
+// ProvideSupportTicketHandler builds the ticket handler with the AI
+// pre-review engine wired into its admin re-review endpoint.
+func ProvideSupportTicketHandler(svc *service.SupportTicketService, review *service.SupportTicketAIReviewService) *SupportTicketHandler {
+	h := NewSupportTicketHandler(svc)
+	h.SetAIReviewService(review)
+	return h
+}
+
 func ProvideGatewayHandler(
 	gatewayService *service.GatewayService,
 	openAIGatewayService *service.OpenAIGatewayService,
@@ -331,7 +339,7 @@ var ProviderSet = wire.NewSet(
 	NewPaymentWebhookHandler,
 	NewAvailableChannelHandler,
 	NewPelicanShowcaseHandler,
-	NewSupportTicketHandler,
+	ProvideSupportTicketHandler,
 	NewModelPlazaHandler,
 	NewAsyncImageHandler,
 	ProvideBatchImageHandler,

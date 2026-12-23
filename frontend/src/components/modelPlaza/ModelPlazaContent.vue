@@ -146,8 +146,12 @@ const searchQuery = ref('')
 const priceMode = ref<PlazaPriceMode>('group')
 
 const isCatalog = computed(() => usesPlazaCatalog(props.mode))
-const populatedGroupCount = computed(() => props.response?.groups.filter(g => g.models.length).length ?? 0)
-const catalog = computed(() => buildCatalog(props.response?.groups ?? []))
+const visibleGroups = computed(() => (props.response?.groups ?? []).flatMap(group => {
+  const models = group.models.filter(model => model.profile?.status !== 'hidden')
+  return models.length ? [{ ...group, models }] : []
+}))
+const populatedGroupCount = computed(() => visibleGroups.value.length)
+const catalog = computed(() => buildCatalog(visibleGroups.value))
 const searchActive = computed(() => searchQuery.value.trim() !== '')
 
 const descriptionHtml = computed(() => {
@@ -158,17 +162,20 @@ const descriptionHtml = computed(() => {
 
 /** 模型名搜索后的分组（组内只留命中模型，无命中的分组去掉）。 */
 const searchedGroups = computed<ModelPlazaGroup[]>(() => {
-  const groups = props.response?.groups ?? []
+  const groups = visibleGroups.value
   const q = searchQuery.value.trim().toLowerCase()
   if (!q) return groups
   return groups
-    .map((g) => ({ ...g, models: g.models.filter((m) => m.name.toLowerCase().includes(q)) }))
+    .map(g => ({ ...g, models: g.models.filter(m =>
+      [m.name, m.profile?.display_name, m.provider, ...(m.profile?.tags ?? []), ...(m.profile?.endpoints ?? [])]
+        .some(value => value?.toLowerCase().includes(q))
+    ) }))
     .filter((g) => g.models.length > 0)
 })
 
 /** 厂商按数据中出现的顺序（分组已按倍率升序）。 */
 const vendors = computed(() => [
-  ...new Set((props.response?.groups ?? []).flatMap((g) => g.models.map(vendorOf)))
+  ...new Set(visibleGroups.value.flatMap((g) => g.models.map(vendorOf)))
 ])
 
 const filterGroups = computed<PlazaFilterGroup[]>(() =>
@@ -181,7 +188,7 @@ const filterGroups = computed<PlazaFilterGroup[]>(() =>
 )
 
 const rates = computed(() =>
-  [...new Set((props.response?.groups ?? []).map(effectiveRate))].sort((a, b) => a - b)
+  [...new Set(visibleGroups.value.map(effectiveRate))].sort((a, b) => a - b)
 )
 
 function vendorEnabled(id: string): boolean {

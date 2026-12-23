@@ -24,6 +24,25 @@ function cells(wrapper: ReturnType<typeof mountTable>, row = 0): string[] {
 }
 
 describe('PlazaModelPricingTable', () => {
+  it.each(['group', 'official'] as const)('shows rule pricing without exposing a fixed quote in %s mode', mode => {
+    const expression = tokenModel({ name: 'expression-model', tariff_mode: 'expression', profile: { display_name: 'Friendly' } })
+    const hidden = tokenModel({ name: 'hidden-model', profile: { status: 'hidden' } })
+    const wrapper = mountTable([expression, hidden], {}, mode)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(cells(wrapper)[0]).toContain('Friendly')
+    expect(cells(wrapper)[1]).toBe('modelPlaza.catalog.rulePricing')
+    expect(wrapper.text()).not.toContain('hidden-model')
+    expect(wrapper.find('[data-base-price-multipliers]').exists()).toBe(false)
+  })
+
+  it('uses explicit catalog cache durations, including zero', () => {
+    const m = tokenModel({ token_rates: { write_30m: 0, write_5m: 2e-6 } })
+    const cache = cells(mountTable([m], { rate_multiplier: 3 }))[3]
+    expect(cache).toContain('30m')
+    expect(cache).toContain('$0.00')
+    expect(cache).toContain('5m')
+    expect(cache).toContain('$6.00')
+  })
   it('keeps native base-price tags independent of displayed currency and personal rates', async () => {
     const model = tokenModel({ name: 'example-low-price', platform: 'openai' })
     model.pricing!.input_price = 0.5e-6

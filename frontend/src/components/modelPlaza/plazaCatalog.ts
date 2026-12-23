@@ -21,6 +21,7 @@ export function buildCatalog(groups: ModelPlazaGroup[]): CatalogEntry[] {
   const entries = new Map<string, CatalogEntry>()
   for (const group of groups) {
     for (const model of group.models) {
+      if (model.profile?.status === 'hidden') continue
       const { name, platform } = model
       const key = JSON.stringify([platform, name])
       let entry = entries.get(key)
@@ -39,6 +40,7 @@ export const billingLabels = {
   image: 'modelPlaza.table.perImage',
   video: 'modelPlaza.table.perSecond',
   per_request: 'modelPlaza.table.perRequest',
+  expression: 'modelPlaza.catalog.rulePricing',
   unknown: 'modelPlaza.detail.noPricing'
 }
 
@@ -51,7 +53,20 @@ export const tokenPriceColumns = [
 
 // Match the channel price editor. A resolved OpenAI interval may also
 // contain an inherited 1h price, which is not a separate OpenAI write tier.
-export function catalogCacheWrites(platform: string, pricing: PlazaModel['pricing'] | UserPricingInterval) {
+export function catalogCacheWrites(
+  platform: string, pricing: PlazaModel['pricing'] | UserPricingInterval, rates?: PlazaModel['token_rates']
+) {
+  // Explicit catalog rates can describe any combination of durations, including none.
+  if (rates) {
+    const writes = [
+      { duration: '', price: pricing?.cache_write_price },
+      { duration: '5m', price: rates.write_5m },
+      { duration: '30m', price: rates.write_30m },
+      { duration: '1h', price: rates.write_1h },
+      { duration: '12h', price: rates.write_12h }
+    ].filter(write => write.price != null)
+    return writes.length ? writes : [{ duration: '', price: null }]
+  }
   const openAI = platform === 'openai'
   const writes = [
     { duration: openAI ? '30m' : '5m', price: pricing?.cache_write_price },
@@ -60,8 +75,9 @@ export function catalogCacheWrites(platform: string, pricing: PlazaModel['pricin
   return writes.length ? writes : [{ duration: '', price: null }]
 }
 
-export function offerMode({ model }: PlazaOffer): BillingMode | 'unknown' {
+export function offerMode({ model }: PlazaOffer): BillingMode | 'expression' | 'unknown' {
   if (model.platform === 'novelai') return 'image'
+  if (model.tariff_mode === 'expression') return 'expression'
   const mode = model.pricing?.billing_mode
   return mode === 'token' || mode === 'image' || mode === 'video' || mode === 'per_request' ? mode : 'unknown'
 }
@@ -125,7 +141,7 @@ export function summarizeOffer(
     })
     return lines.length ? [{ label: 'modelPlaza.catalog.standard', lines, suffix: 'modelPlaza.table.perUnitImage' }] : []
   }
-  if (offerMode(offer) === 'unknown') return []
+  if (offerMode(offer) === 'unknown' || offerMode(offer) === 'expression') return []
   return summarizePricing(offer.model, offerRate(offer) * (period?.multiplier ?? 1), scale, display, tierIndex)
 }
 
@@ -134,7 +150,7 @@ export function summarizePricing(
   model: PlazaModel, rate: number, scale: number, display?: PlazaPriceDisplay, tierIndex = 0
 ): CatalogPrice[] {
   const { pricing } = model
-  if (!pricing) return []
+  if (!pricing || model.tariff_mode === 'expression') return []
   const unit = pricing.billing_mode === 'token' ? scale : 1
   const line = (price: number | null | undefined, qualifier?: string) =>
     price == null || !Number.isFinite(price) ? [] : [{
@@ -154,7 +170,7 @@ export function summarizePricing(
   const prices = tokenPriceColumns.map(({ label, field }) => ({
     label,
     lines: field === 'cache_write_price'
-      ? catalogCacheWrites(model.platform, row).flatMap(write => line(write.price, write.duration))
+      ? catalogCacheWrites(model.platform, row, model.token_rates).flatMap(write => line(write.price, write.duration))
       : line(row[field])
   }))
   return prices.some(price => price.lines.length) ? prices : []
@@ -164,5 +180,4 @@ export interface CatalogFilters {
   platform: string
   billing: string
   group: string
-  rate: string
 }

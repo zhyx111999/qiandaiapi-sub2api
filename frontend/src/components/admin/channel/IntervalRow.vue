@@ -76,7 +76,7 @@
           {{ pixelTiers ? t('admin.channels.form.pixelTier') : mode === 'image' ? t('admin.channels.form.resolution') : t('admin.channels.form.tierLabel') }}
         </label>
         <input :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
-          :list="pixelTiers ? listId : undefined" type="text" class="input mt-0.5 text-xs" :placeholder="pixelTiers ? '1MP / 2MP / 3MP' : mode === 'image' ? '1K / 2K / 4K' : ''" />
+          :list="pixelTiers ? listId : undefined" type="text" class="input mt-0.5 text-xs" :placeholder="pixelTiers ? '1MP / 2MP / 3MP' : mode === 'image' ? '1K / 2K / 4K / 8K' : ''" />
       </div>
       <datalist v-if="pixelTiers" :id="listId">
         <option v-for="label in ['1MP','2MP','3MP','vibe-transfer','precise-reference','encode-vibe','upscale','director','suggest-tags']" :key="label" :value="label" />

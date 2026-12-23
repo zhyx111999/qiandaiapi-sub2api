@@ -19,7 +19,7 @@ export interface PlazaTierPrice extends PlazaImageTier {
 }
 
 function isTokenBilled(m: PlazaModel): boolean {
-  return (m.pricing?.billing_mode || BILLING_MODE_TOKEN) === BILLING_MODE_TOKEN
+  return m.tariff_mode === 'expression' || (m.pricing?.billing_mode || BILLING_MODE_TOKEN) === BILLING_MODE_TOKEN
 }
 
 /** 配了按次价的区间（生图档位或按上下文分档）。 */

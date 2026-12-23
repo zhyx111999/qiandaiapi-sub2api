@@ -28,6 +28,18 @@ const headers = (w: ReturnType<typeof mountTable>) => w.findAll('thead th').map(
 const row = (w: ReturnType<typeof mountTable>, i = 0) => w.findAll('tbody tr')[i].findAll('td').map((td) => td.text())
 
 describe('PlazaMediaPricingTable', () => {
+  it('shows the effective time multiplier for global fixed tariffs only in group mode', async () => {
+    const model = tokenModel({ name: 'test-call', tariff_mode: 'per_request',
+      time_pricing: { timezone: 'UTC', periods: [{ start_time: '01:00', end_time: '03:00', multiplier: 0.5 }] } })
+    model.pricing!.billing_mode = 'per_request'
+    model.pricing!.per_request_price = 2
+    const table = mountTable([model], 'request', { rate_multiplier: 3 })
+    expect(table.text()).toContain('$6.00')
+    expect(table.text()).toContain('$3.00')
+    expect(table.text()).toContain('01:00')
+    await table.setProps({ priceMode: 'official' })
+    expect(table.text()).not.toContain('01:00')
+  })
   it.each(['group', 'official'] as const)('shares media price widths, caps the name column, and scrolls within the table on mobile (%s)', (mode) => {
     const w = mountTable([novelAIPixelModel([0.05, 0.5, 0.65, 0.8, 0.95])], 'resolution', {}, mode)
     expect(w.classes()).toEqual(expect.arrayContaining(['max-w-full', 'overflow-x-auto']))

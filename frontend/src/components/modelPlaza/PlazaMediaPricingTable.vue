@@ -28,6 +28,7 @@
           class="border-t border-gray-100 transition-colors hover:bg-white/50 dark:border-dark-800 dark:hover:bg-white/[0.03]"
         >
           <td class="py-3 pl-5 pr-4 align-middle">
+            <span v-if="m.profile?.display_name" class="block font-semibold">{{ m.profile.display_name }}</span>
             <PlazaModelName :name="m.name">
               <span
                 v-if="group.platform && m.platform !== group.platform"
@@ -64,6 +65,14 @@
               </span>
             </div>
             <span v-else class="text-gray-400 dark:text-dark-500">-</span>
+            <div v-for="period in fixedPeriods(m)" :key="period.start_time" class="mt-1 text-xs leading-5">
+              <span class="mr-1 text-gray-500 dark:text-dark-400">
+                <template v-if="m.time_pricing?.weekdays_only">{{ t('modelPlaza.table.timePricingWeekdays') }} </template>
+                {{ period.start_time }}–{{ period.end_time }} {{ m.time_pricing?.timezone }} · {{ period.multiplier }}×
+              </span>
+              <span class="plaza-price">{{ paid(m, period.price) }}</span>
+              <span class="plaza-unit">{{ unit(m) }}</span>
+            </div>
           </td>
 
           <td v-if="showReference" class="px-3 py-3 align-middle">
@@ -123,7 +132,14 @@ const isOfficial = computed(() => props.priceMode === 'official')
 const showRate = computed(() => !isOfficial.value)
 const showReference = computed(() => props.models.some((m) => m.image?.reference_image_price != null))
 
-const sortedModels = computed(() => [...props.models].sort((a, b) => b.name.localeCompare(a.name)))
+const sortedModels = computed(() => props.models.filter(m => m.profile?.status !== 'hidden').sort((a, b) => b.name.localeCompare(a.name)))
+
+function fixedPeriods(m: PlazaModel) {
+  if (isOfficial.value || m.tariff_mode !== 'per_request') return []
+  const base = flatRequestPrice(m)
+  if (base == null) return []
+  return (m.time_pricing?.periods ?? []).map(period => ({ ...period, price: base * period.multiplier }))
+}
 
 const tierPrices = computed(() => new Map(props.models.map((m) => [m, imageTierPrices(m)])))
 

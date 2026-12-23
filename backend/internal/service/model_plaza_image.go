@@ -116,8 +116,7 @@ type PlazaImage struct {
 	ReferenceImagePrice *float64
 }
 
-// plazaEdgeImageTiers follow ClassifyImageBillingTier, which tiers by the longest edge: 1K up to
-// 1024, 2K up to 2048. 4K is open above 2048 and shown at 4096, the largest size upstreams make.
+// Standard longest-edge tiers. Only expose 8K when the display card explicitly prices it.
 var plazaEdgeImageTiers = []PlazaImageTier{
 	{Label: ImageBillingSize1K, Width: 1024, Height: 1024},
 	{Label: ImageBillingSize2K, Width: 2048, Height: 2048},
@@ -147,6 +146,14 @@ func (s *ModelPlazaService) plazaImage(m *PlazaModel, g *Group) *PlazaImage {
 	if m.Platform == PlatformNovelAI {
 		image.NovelAI = novelAIPlazaCard(m.Name, m.Pricing)
 		return image
+	}
+	if m.Pricing != nil && m.Pricing.BillingMode == BillingModeImage {
+		for _, iv := range m.Pricing.Intervals {
+			if iv.TierLabel == ImageBillingSize8K && iv.PerRequestPrice != nil {
+				image.Tiers = append(tiers[:len(tiers):len(tiers)], PlazaImageTier{Label: ImageBillingSize8K, Width: 8192, Height: 8192})
+				break
+			}
+		}
 	}
 	if price := ReferenceImageUnitPrice(g, m.Name); price > 0 {
 		image.ReferenceImagePrice = &price

@@ -24,6 +24,20 @@ func TestPlazaImageTiersMatchBillingClassifiers(t *testing.T) {
 	require.Equal(t, novelAIPixels2K, int64(last.Width*last.Height), "2K ends at the largest NovelAI size")
 }
 
+func TestPlazaImage8KRequiresExplicitPrice(t *testing.T) {
+	svc := &ModelPlazaService{}
+	group := &Group{Platform: PlatformGemini}
+	card := &ChannelModelPricing{BillingMode: BillingModeImage, PerRequestPrice: testPtrFloat64(0.12)}
+	m := &PlazaModel{Name: "image", Platform: group.Platform, Pricing: card}
+	require.Equal(t, plazaEdgeImageTiers, svc.plazaImage(m, group).Tiers)
+	card.Intervals = []PricingInterval{{TierLabel: ImageBillingSize8K, PerRequestPrice: testPtrFloat64(0)}}
+	tiers := svc.plazaImage(m, group).Tiers
+	require.Len(t, tiers, 4)
+	require.Equal(t, PlazaImageTier{Label: ImageBillingSize8K, Width: 8192, Height: 8192}, tiers[3])
+	m.Platform = PlatformNovelAI
+	require.Equal(t, plazaNovelAIImageTiers, svc.plazaImage(m, group).Tiers)
+}
+
 func TestListGroups_MarksImageModels(t *testing.T) {
 	catalog := newStubPricingServiceFromMap(map[string]*LiteLLMModelPricing{
 		"gpt-image-2":  {Mode: pricingModeImageGeneration, InputCostPerToken: 5e-6},

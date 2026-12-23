@@ -61,6 +61,8 @@ describe("groups image pricing platform support", () => {
   it("keeps non-Grok image placeholders on the generic image card", () => {
     expect(getImagePricePlaceholder("openai", "image_price_1k")).toBe("0.134");
     expect(getDefaultImagePreviewPrices("openai", "image_price_2k")).toEqual([0.201]);
+    expect(getImagePricePlaceholder("openai", "image_price_8k")).toBe("");
+    expect(getDefaultImagePreviewPrices("openai", "image_price_8k")).toEqual([]);
     expect(getDefaultVideoPreviewPrice("openai", "video_price_480p")).toBeNull();
   });
 

@@ -30,6 +30,7 @@
         >
           <!-- 模型名 + 复制；分时时段行标注时段 -->
           <td class="py-3 pl-5 pr-4 align-middle">
+            <span v-if="m.profile?.display_name" class="block font-semibold">{{ m.profile.display_name }}</span>
             <PlazaModelName :name="m.name">
               <span
                 v-if="period"
@@ -47,7 +48,7 @@
               </span>
               <span v-if="m.image" class="plaza-badge">{{ t('modelPlaza.table.imageModel') }}</span>
               <span
-                v-if="!isOfficial && (m.pricing?.billing_mode ?? BILLING_MODE_TOKEN) === BILLING_MODE_TOKEN && (m.pricing?.image_minimum_charge ?? 0) > 0"
+                v-if="!isOfficial && m.tariff_mode !== 'expression' && (m.pricing?.billing_mode ?? BILLING_MODE_TOKEN) === BILLING_MODE_TOKEN && (m.pricing?.image_minimum_charge ?? 0) > 0"
                 class="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                 data-image-minimum-charge
                 :title="t('imageUsage.minimumHelp')"
@@ -65,58 +66,73 @@
                 {{ t('modelPlaza.table.reasoningMultiplierBadge', { effort, multiplier }) }}
               </span>
             </PlazaModelName>
-            <PlazaBasePriceMultipliers v-if="!isOfficial" :model="m" :rate="rate" />
+            <PlazaBasePriceMultipliers v-if="!isOfficial && m.tariff_mode !== 'expression'" :model="m" :rate="rate" />
           </td>
 
-          <!-- 输入 / 输出：有阶梯时每档一行（档位标签只放输入列）；分组价格下方划线展示官方价 -->
-          <td v-for="field in TOKEN_FIELDS" :key="field" class="px-3 py-3 align-middle">
-            <template v-if="tiers(m).length">
-              <div v-for="(iv, idx) in tiers(m)" :key="idx" class="text-xs leading-5" :title="tierHint(m)">
-                <span v-if="field === 'input_price'" class="mr-1 text-gray-400 dark:text-dark-500">{{ contextTierLabel(iv) }}</span>
-                <span class="plaza-price">{{ price(m, iv[field], period) }}</span>
-              </div>
-            </template>
-            <template v-else>
-              <div class="plaza-price plaza-price-main">{{ price(m, source(m)?.[field], period) }}</div>
-              <div v-if="showOfficialBelow(m, field, period)" class="plaza-official">
-                {{ t('modelPlaza.table.officialPrice') }} {{ formatPlazaPrice(m.official_pricing?.[field], PER_MILLION, 'usd', priceDisplay, plazaOfficialCurrency(m, priceDisplay)) }}
-              </div>
-            </template>
+          <td v-if="m.tariff_mode === 'expression'" colspan="3" class="px-3 py-3 align-middle">
+            {{ t('modelPlaza.catalog.rulePricing') }}
           </td>
+          <template v-else>
+            <!-- 输入 / 输出：有阶梯时每档一行（档位标签只放输入列）；分组价格下方划线展示官方价 -->
+            <td v-for="field in TOKEN_FIELDS" :key="field" class="px-3 py-3 align-middle">
+              <template v-if="tiers(m).length">
+                <div v-for="(iv, idx) in tiers(m)" :key="idx" class="text-xs leading-5" :title="tierHint(m)">
+                  <span v-if="field === 'input_price'" class="mr-1 text-gray-400 dark:text-dark-500">{{ contextTierLabel(iv) }}</span>
+                  <span class="plaza-price">{{ price(m, iv[field], period) }}</span>
+                </div>
+              </template>
+              <template v-else>
+                <div class="plaza-price plaza-price-main">{{ price(m, source(m)?.[field], period) }}</div>
+                <div v-if="showOfficialBelow(m, field, period)" class="plaza-official">
+                  {{ t('modelPlaza.table.officialPrice') }} {{ formatPlazaPrice(m.official_pricing?.[field], PER_MILLION, 'usd', priceDisplay, plazaOfficialCurrency(m, priceDisplay)) }}
+                </div>
+              </template>
+            </td>
 
-          <!-- 缓存：写入（含 1h / 12h）/ 读取；有阶梯且带缓存价时每档一行 -->
-          <td class="px-3 py-3 align-middle text-xs leading-5">
-            <template v-if="hasTierCache(tiers(m))">
-              <div v-for="(iv, idx) in tiers(m)" :key="idx" class="break-words" :title="tierHint(m)">
-                <template v-if="hasCache(iv)">
-                  <span class="text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
-                  <span class="plaza-price"> {{ price(m, iv.cache_write_price, period) }}</span>
-                  <span v-if="iv.cache_write_1h_price != null" class="text-gray-400 dark:text-dark-500">
-                    (1h <span class="plaza-price">{{ price(m, iv.cache_write_1h_price, period) }}</span>)</span>
-                  <span v-if="iv.cache_write_12h_price != null" class="text-gray-400 dark:text-dark-500">
-                    (12h <span class="plaza-price">{{ price(m, iv.cache_write_12h_price, period) }}</span>)</span>
-                  <span class="ml-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
-                  <span class="plaza-price"> {{ price(m, iv.cache_read_price, period) }}</span>
-                </template>
-                <span v-else class="text-gray-400 dark:text-dark-500">-</span>
-              </div>
-            </template>
-            <template v-else-if="source(m) && hasCache(source(m)!)">
-              <div class="break-words">
-                <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWrite') }}</span>
-                <span class="plaza-price">{{ price(m, source(m)!.cache_write_price, period) }}</span>
-                <span v-if="source(m)!.cache_write_1h_price != null" class="text-gray-400 dark:text-dark-500">
-                  (1h <span class="plaza-price">{{ price(m, source(m)!.cache_write_1h_price, period) }}</span>)</span>
-                <span v-if="source(m)!.cache_write_12h_price != null" class="text-gray-400 dark:text-dark-500">
-                  (12h <span class="plaza-price">{{ price(m, source(m)!.cache_write_12h_price, period) }}</span>)</span>
-              </div>
-              <div class="break-words">
-                <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheRead') }}</span>
-                <span class="plaza-price">{{ price(m, source(m)!.cache_read_price, period) }}</span>
-              </div>
-            </template>
-            <span v-else class="text-gray-400 dark:text-dark-500">-</span>
-          </td>
+            <!-- 缓存：写入（含 1h / 12h）/ 读取；有阶梯且带缓存价时每档一行 -->
+            <td class="px-3 py-3 align-middle text-xs leading-5">
+              <template v-if="!isOfficial && m.token_rates">
+                <div v-for="write in catalogCacheWrites(m.platform, m.pricing, m.token_rates)" :key="write.duration" class="break-words">
+                  <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWrite') }} {{ write.duration }}</span>
+                  <span class="plaza-price">{{ price(m, write.price, period) }}</span>
+                </div>
+                <div>
+                  <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheRead') }}</span>
+                  <span class="plaza-price">{{ price(m, m.pricing?.cache_read_price, period) }}</span>
+                </div>
+              </template>
+              <template v-else-if="hasTierCache(tiers(m))">
+                <div v-for="(iv, idx) in tiers(m)" :key="idx" class="break-words" :title="tierHint(m)">
+                  <template v-if="hasCache(iv)">
+                    <span class="text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWriteShort') }}</span>
+                    <span class="plaza-price"> {{ price(m, iv.cache_write_price, period) }}</span>
+                    <span v-if="iv.cache_write_1h_price != null" class="text-gray-400 dark:text-dark-500">
+                      (1h <span class="plaza-price">{{ price(m, iv.cache_write_1h_price, period) }}</span>)</span>
+                    <span v-if="iv.cache_write_12h_price != null" class="text-gray-400 dark:text-dark-500">
+                      (12h <span class="plaza-price">{{ price(m, iv.cache_write_12h_price, period) }}</span>)</span>
+                    <span class="ml-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
+                    <span class="plaza-price"> {{ price(m, iv.cache_read_price, period) }}</span>
+                  </template>
+                  <span v-else class="text-gray-400 dark:text-dark-500">-</span>
+                </div>
+              </template>
+              <template v-else-if="source(m) && hasCache(source(m)!)">
+                <div class="break-words">
+                  <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheWrite') }}</span>
+                  <span class="plaza-price">{{ price(m, source(m)!.cache_write_price, period) }}</span>
+                  <span v-if="source(m)!.cache_write_1h_price != null" class="text-gray-400 dark:text-dark-500">
+                    (1h <span class="plaza-price">{{ price(m, source(m)!.cache_write_1h_price, period) }}</span>)</span>
+                  <span v-if="source(m)!.cache_write_12h_price != null" class="text-gray-400 dark:text-dark-500">
+                    (12h <span class="plaza-price">{{ price(m, source(m)!.cache_write_12h_price, period) }}</span>)</span>
+                </div>
+                <div class="break-words">
+                  <span class="mr-1 text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheRead') }}</span>
+                  <span class="plaza-price">{{ price(m, source(m)!.cache_read_price, period) }}</span>
+                </div>
+              </template>
+              <span v-else class="text-gray-400 dark:text-dark-500">-</span>
+            </td>
+          </template>
 
           <!-- 倍率：时段行为 生效倍率×时段倍率；专属倍率划线展示原倍率 -->
           <td v-if="showRate" class="py-3 pl-3 pr-5 text-right align-middle font-mono text-xs">
@@ -149,6 +165,7 @@ import type { UserPricingInterval } from '@/api/channels'
 import PlazaModelName from './PlazaModelName.vue'
 import PlazaBasePriceMultipliers from './PlazaBasePriceMultipliers.vue'
 import { contextTierLabel } from './plazaPriceKind'
+import { catalogCacheWrites } from './plazaCatalog'
 import {
   PER_MILLION,
   effectiveRate,
@@ -182,7 +199,7 @@ const rate = computed(() => effectiveRate(props.group))
 
 /** 按官方输出价从高到低，无官方价的排最后；同价按名称降序（新版本号在前）。 */
 const sortedModels = computed(() =>
-  [...props.models].sort((a, b) => {
+  props.models.filter(model => model.profile?.status !== 'hidden').sort((a, b) => {
     const pa = a.official_pricing?.output_price ?? null
     const pb = b.official_pricing?.output_price ?? null
     if (pa != null && pb != null && pa !== pb) return pb - pa
