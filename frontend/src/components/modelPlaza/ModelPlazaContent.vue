@@ -147,10 +147,11 @@ const priceMode = ref<PlazaPriceMode>('group')
 
 const isCatalog = computed(() => usesPlazaCatalog(props.mode))
 const visibleGroups = computed(() => (props.response?.groups ?? []).flatMap(group => {
+  if (!group.models.some(model => model.profile?.status === 'hidden')) return [group]
   const models = group.models.filter(model => model.profile?.status !== 'hidden')
   return models.length ? [{ ...group, models }] : []
 }))
-const populatedGroupCount = computed(() => visibleGroups.value.length)
+const populatedGroupCount = computed(() => visibleGroups.value.filter(group => group.models.length).length)
 const catalog = computed(() => buildCatalog(visibleGroups.value))
 const searchActive = computed(() => searchQuery.value.trim() !== '')
 

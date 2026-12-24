@@ -2382,18 +2382,20 @@ describe("admin SettingsView payment visible method controls", () => {
       passkey_enabled: false,
     };
     updateSettings.mockImplementation(async (payload) => ({ ...current, ...payload }));
-    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(true);
+    await wrapper.get('#settings-tab-features').trigger('click');
+    await wrapper.get('#model-plaza-enabled').setValue(true);
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
 
     await openSecurityTab(wrapper);
     expect(wrapper.get<HTMLInputElement>('[data-testid="totp-toggle"]').element.checked).toBe(true);
     expect(wrapper.get<HTMLInputElement>('[data-testid="step-up-toggle"]').element.checked).toBe(true);
-    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(false);
+    await wrapper.get('#settings-tab-features').trigger('click');
+    await wrapper.get('#model-plaza-enabled').setValue(false);
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(updateSettings.mock.calls.map(([payload]) => payload.compact_home_enabled)).toEqual([true, false]);
+    expect(updateSettings.mock.calls.map(([payload]) => payload.model_plaza_enabled)).toEqual([true, false]);
     for (const [payload] of updateSettings.mock.calls) {
       expect(payload).not.toHaveProperty("totp_enabled");
       expect(payload).not.toHaveProperty("step_up_enabled");
