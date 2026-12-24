@@ -21,6 +21,7 @@ func TestResponsesVideoSkipsChatOnlyAccountAfterModelMapping(t *testing.T) {
 	accounts := solToolsTestAccounts(false, true)
 	accounts[0].Credentials["model_mapping"] = map[string]any{"public-alias": "gpt-4o"}
 	accounts[1].Credentials["model_mapping"] = map[string]any{"public-alias": "gpt-6.3-astra"}
+	accounts[1].Extra[service.AstraVideoBridgeExtraKey] = false // Native Responses must preserve the wire format.
 	upstream := newAstraProCapturedUpstream(astra200())
 	h, _ := newSolToolsFailoverHandler(t, accounts, upstream)
 	const body = `{"model":"public-alias","tools":[{"type":"video_read","execution":"client"}],
@@ -35,6 +36,24 @@ func TestResponsesVideoSkipsChatOnlyAccountAfterModelMapping(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.JSONEq(t, gjson.Get(body, "tools").Raw, gjson.GetBytes(bodies[0], "tools").Raw)
 	require.JSONEq(t, gjson.Get(body, "input").Raw, gjson.GetBytes(bodies[0], "input").Raw)
+}
+
+func TestResponsesVideoDefaultBridgeAfterModelMapping(t *testing.T) {
+	accounts := solToolsTestAccounts(false, true)
+	accounts[0].Credentials["model_mapping"] = map[string]any{"public-alias": "gpt-4o"}
+	accounts[1].Credentials["model_mapping"] = map[string]any{"public-alias": "gpt-6.3-astra"}
+	upstream := newAstraProCapturedUpstream(astra200())
+	h, _ := newSolToolsFailoverHandler(t, accounts, upstream)
+	c, rec := newAstraProFailoverContext(t, `{"model":"public-alias","tools":[{"type":"video_read","execution":"client"}],
+		"input":[{"role":"user","content":[{"type":"input_video_reference","execution":"client","video_id":"clip"}]}]}`)
+	allowMediaInput(t, c)
+	h.Responses(c)
+	_, ids, bodies := upstream.snapshot()
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, []int64{2}, ids)
+	require.Equal(t, "client-function-bridge", rec.Header().Get("X-Qiandai-Video-Mode"))
+	require.JSONEq(t, `["qd_video_metadata","qd_video_read"]`, gjson.GetBytes(bodies[0], "tools.#.name").Raw)
+	require.False(t, gjson.GetBytes(bodies[0], `tools.#(type=="video_read")`).Exists())
 }
 
 func TestResponsesVideoReadClientReplay(t *testing.T) {
@@ -191,6 +210,8 @@ func TestResponsesMediaSupplierRejectionRoutesOnlyAffectedModality(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			accounts := solToolsTestAccounts(true, true)
 			for i := range accounts {
+				// The simulated rejection is from an upstream that receives native video_read.
+				accounts[i].Extra[service.AstraVideoBridgeExtraKey] = false
 				accounts[i].Credentials["model_mapping"] = map[string]any{"public-alias": "gpt-6.3-astra"}
 			}
 			reject := &http.Response{StatusCode: 400, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"error":{"type":"invalid_request_error","message":%q}}`, tc.message)))}
